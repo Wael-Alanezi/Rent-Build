@@ -1,0 +1,11 @@
+app:
+  jwt:
+    secret: test-secret-for-integration-tests-0123456789abcdef
+  seed:
+    enabled: false
+  frontend-url: http://localhost:5173
+
+logging:
+  level:
+    org.testcontainers: WARN
+    com.github.dockerjava: WARN

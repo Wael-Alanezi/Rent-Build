@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: rent-build
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/rentbuild}
+    username: ${SPRING_DATASOURCE_USERNAME:rentbuild}
+    password: ${SPRING_DATASOURCE_PASSWORD:rentbuild}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Riyadh
+  flyway:
+    enabled: true
+  jackson:
+    time-zone: Asia/Riyadh
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 13MB
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      base-path: /api/actuator
+      exposure:
+        include: health
+
+springdoc:
+  api-docs:
+    path: /api/docs
+  swagger-ui:
+    path: /api/swagger-ui.html
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-minutes: 60
+  seed:
+    enabled: false
+  demo-mode: ${DEMO_MODE:false}
+  payment:
+    provider: ${PAYMENT_PROVIDER:mock}
+    window-hours: 24
+  moyasar:
+    api-url: https://api.moyasar.com/v1
+    secret-key: ${MOYASAR_SECRET_KEY:}
+    publishable-key: ${MOYASAR_PUBLISHABLE_KEY:}
+    webhook-secret: ${MOYASAR_WEBHOOK_SECRET:}

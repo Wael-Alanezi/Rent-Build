@@ -1,0 +1,5 @@
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-not-for-production-0123456789}
+  seed:
+    enabled: true
