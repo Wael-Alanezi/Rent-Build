@@ -24,7 +24,8 @@ public final class VehicleSpecifications {
         return (root, query, cb) -> cb.and(
                 cb.isTrue(root.get("active")),
                 cb.isNull(root.get("deletedAt")),
-                cb.equal(root.get("availabilityStatus"), AvailabilityStatus.AVAILABLE));
+                cb.equal(root.get("availabilityStatus"), AvailabilityStatus.AVAILABLE),
+                cb.isTrue(root.get("owner").get("active")));
     }
 
     public static Specification<Vehicle> hasType(VehicleType type) {

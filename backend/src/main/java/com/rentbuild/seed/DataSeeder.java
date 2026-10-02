@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rentbuild.entity.AvailabilityStatus;
 import com.rentbuild.entity.Booking;
+import com.rentbuild.entity.Conversation;
+import com.rentbuild.entity.Message;
 import com.rentbuild.entity.Payment;
 import com.rentbuild.entity.Role;
 import com.rentbuild.entity.User;
@@ -31,6 +33,8 @@ import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehiclePhoto;
 import com.rentbuild.entity.VehicleType;
 import com.rentbuild.repository.BookingRepository;
+import com.rentbuild.repository.ConversationRepository;
+import com.rentbuild.repository.MessageRepository;
 import com.rentbuild.repository.PaymentRepository;
 import com.rentbuild.repository.UserRepository;
 import com.rentbuild.repository.VehiclePhotoRepository;
@@ -50,12 +54,15 @@ public class DataSeeder {
     private final VehiclePhotoRepository photoRepository;
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
+    private final ConversationRepository conversationRepository;
+    private final MessageRepository messageRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public DataSeeder(@Value("${app.seed.enabled}") boolean enabled, UserRepository userRepository,
                       VehicleRepository vehicleRepository, VehiclePhotoRepository photoRepository,
                       BookingRepository bookingRepository, PaymentRepository paymentRepository,
+                      ConversationRepository conversationRepository, MessageRepository messageRepository,
                       PasswordEncoder passwordEncoder, Clock clock) {
         this.enabled = enabled;
         this.userRepository = userRepository;
@@ -63,6 +70,8 @@ public class DataSeeder {
         this.photoRepository = photoRepository;
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
@@ -111,6 +120,28 @@ public class DataSeeder {
         vehicleRepository.saveAll(vehicles);
         photoRepository.saveAll(photos);
         seedBookings(vehicles, renters);
+        seedConversations(vehicles, renters);
+    }
+
+    private void seedConversations(List<Vehicle> vehicles, List<User> renters) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Vehicle excavator = vehicles.get(0);
+        Conversation first = new Conversation(excavator, renters.get(0), excavator.getOwner());
+        first.setLastMessageAt(now.minusMinutes(30));
+        Vehicle backhoe = vehicles.get(8);
+        Conversation second = new Conversation(backhoe, renters.get(1), backhoe.getOwner());
+        second.setLastMessageAt(now.minusHours(3));
+        conversationRepository.saveAll(List.of(first, second));
+
+        messageRepository.saveAll(List.of(
+                new Message(first, renters.get(0), "Hi Saleh, does the CAT 320 come with a breaker attachment?",
+                        now.minusHours(2)),
+                new Message(first, excavator.getOwner(), "Yes, a hydraulic breaker is available for 200 SAR extra per day.",
+                        now.minusHours(1)),
+                new Message(first, renters.get(0), "Great, I just sent a booking request for next week.",
+                        now.minusMinutes(30)),
+                new Message(second, renters.get(1), "Is an operator included with the JCB 3CX in Jeddah?",
+                        now.minusHours(3))));
     }
 
     private void seedBookings(List<Vehicle> vehicles, List<User> renters) {

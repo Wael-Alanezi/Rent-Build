@@ -32,6 +32,9 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long>, JpaSpec
     @EntityGraph(attributePaths = "owner")
     Page<Vehicle> findAll(Specification<Vehicle> spec, Pageable pageable);
 
+    @EntityGraph(attributePaths = "owner")
+    Page<Vehicle> findByDeletedAtIsNull(Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicle v where v.id = :id")
     Optional<Vehicle> findByIdForUpdate(@Param("id") Long id);

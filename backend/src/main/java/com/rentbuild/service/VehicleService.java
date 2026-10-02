@@ -98,7 +98,7 @@ public class VehicleService {
         }
         Map<Long, Vehicle> found = new HashMap<>();
         for (Vehicle vehicle : vehicleRepository.findWithOwnerByIdIn(new ArrayList<>(unique))) {
-            if (vehicle.isActive() && !vehicle.isDeleted()) {
+            if (vehicle.isListed()) {
                 found.put(vehicle.getId(), vehicle);
             }
         }
@@ -110,7 +110,7 @@ public class VehicleService {
 
     public Vehicle loadPublic(Long id) {
         return vehicleRepository.findWithOwnerById(id)
-                .filter(v -> v.isActive() && !v.isDeleted())
+                .filter(Vehicle::isListed)
                 .orElseThrow(() -> new NotFoundException("Vehicle not found"));
     }
 

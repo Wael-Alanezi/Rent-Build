@@ -18,9 +18,19 @@ import MyBookingsPage from './pages/renter/MyBookingsPage.jsx'
 import PaymentPage from './pages/renter/PaymentPage.jsx'
 import PaymentCallbackPage from './pages/renter/PaymentCallbackPage.jsx'
 import NotFoundPage from './pages/shared/NotFoundPage.jsx'
+import MessagesPage from './pages/shared/MessagesPage.jsx'
+import AdminPage from './pages/admin/AdminPage.jsx'
 
 function owner(element) {
   return <ProtectedRoute roles={['OWNER']}>{element}</ProtectedRoute>
+}
+
+function members(element) {
+  return <ProtectedRoute roles={['OWNER', 'RENTER']}>{element}</ProtectedRoute>
+}
+
+function admin(element) {
+  return <ProtectedRoute roles={['ADMIN']}>{element}</ProtectedRoute>
 }
 
 function renter(element) {
@@ -48,6 +58,9 @@ export default function App() {
             <Route path="/owner/bookings" element={owner(<BookingRequestsPage />)} />
             <Route path="/owner/vehicles/new" element={owner(<VehicleFormPage />)} />
             <Route path="/owner/vehicles/:id/edit" element={owner(<VehicleFormPage />)} />
+            <Route path="/messages" element={members(<MessagesPage />)} />
+            <Route path="/messages/:conversationId" element={members(<MessagesPage />)} />
+            <Route path="/admin" element={admin(<AdminPage />)} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>

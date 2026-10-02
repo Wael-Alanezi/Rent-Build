@@ -1,11 +1,40 @@
-import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { fetchSummary } from '../api/conversations.js'
 import { useAuth } from '../context/auth.js'
+
+const EMPTY = { unreadMessages: 0, pendingRequests: 0, awaitingPayment: 0 }
+
+function Badge({ count }) {
+  if (!count) return null
+  return <span className="count-badge">{count > 99 ? '99+' : count}</span>
+}
 
 export default function Navbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [open, setOpen] = useState(false)
+  const [summary, setSummary] = useState(EMPTY)
+
+  const role = user?.role
+
+  useEffect(() => {
+    if (role !== 'OWNER' && role !== 'RENTER') return
+    let active = true
+    const load = () =>
+      fetchSummary()
+        .then((data) => active && setSummary(data))
+        .catch(() => {})
+    load()
+    const timer = setInterval(load, 30000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [role, location.pathname])
+
+  const counts = role === 'OWNER' || role === 'RENTER' ? summary : EMPTY
 
   const handleLogout = () => {
     logout()
@@ -25,29 +54,36 @@ export default function Navbar() {
           Menu
         </button>
         <nav className={open ? 'nav open' : 'nav'} onClick={() => setOpen(false)}>
-          <NavLink to="/" end className="nav-link">
-            Home
-          </NavLink>
           <NavLink to="/vehicles" className="nav-link">
             Browse equipment
           </NavLink>
           <NavLink to="/compare" className="nav-link">
             Compare
           </NavLink>
-          {user?.role === 'RENTER' && (
+          {role === 'RENTER' && (
             <NavLink to="/bookings" className="nav-link">
-              My bookings
+              My bookings <Badge count={counts.awaitingPayment} />
             </NavLink>
           )}
-          {user?.role === 'OWNER' && (
+          {role === 'OWNER' && (
             <>
               <NavLink to="/owner" end className="nav-link">
                 My equipment
               </NavLink>
               <NavLink to="/owner/bookings" className="nav-link">
-                Requests
+                Requests <Badge count={counts.pendingRequests} />
               </NavLink>
             </>
+          )}
+          {(role === 'OWNER' || role === 'RENTER') && (
+            <NavLink to="/messages" className="nav-link">
+              Messages <Badge count={counts.unreadMessages} />
+            </NavLink>
+          )}
+          {role === 'ADMIN' && (
+            <NavLink to="/admin" className="nav-link">
+              Admin console
+            </NavLink>
           )}
           <div className="nav-right">
             {user ? (

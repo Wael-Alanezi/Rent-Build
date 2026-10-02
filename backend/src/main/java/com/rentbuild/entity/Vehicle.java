@@ -96,8 +96,12 @@ public class Vehicle {
         return deletedAt != null;
     }
 
+    public boolean isListed() {
+        return active && !isDeleted() && owner.isActive();
+    }
+
     public boolean isBookable() {
-        return active && !isDeleted() && availabilityStatus == AvailabilityStatus.AVAILABLE;
+        return isListed() && availabilityStatus == AvailabilityStatus.AVAILABLE;
     }
 
     public boolean isOwnedBy(Long userId) {

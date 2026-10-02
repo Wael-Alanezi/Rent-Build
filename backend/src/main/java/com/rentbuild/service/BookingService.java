@@ -65,7 +65,7 @@ public class BookingService {
     @Transactional(readOnly = true)
     public AvailabilityResponse checkAvailability(Long vehicleId, LocalDate startDate, LocalDate endDate) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
-                .filter(v -> v.isActive() && !v.isDeleted())
+                .filter(Vehicle::isListed)
                 .orElseThrow(() -> new NotFoundException("Vehicle not found"));
         int days = validateDates(vehicle, startDate, endDate);
         BigDecimal total = totalCost(vehicle.getPricePerDay(), days);
@@ -92,7 +92,7 @@ public class BookingService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse create(BookingRequest request, CurrentUser renter) {
         Vehicle vehicle = vehicleRepository.findByIdForUpdate(request.vehicleId())
-                .filter(v -> v.isActive() && !v.isDeleted())
+                .filter(Vehicle::isListed)
                 .orElseThrow(() -> new NotFoundException("Vehicle not found"));
         if (vehicle.isOwnedBy(renter.id())) {
             throw new ForbiddenException("You cannot book your own vehicle");
@@ -128,7 +128,7 @@ public class BookingService {
             throw new ConflictException("Only pending requests can be approved. This request is "
                     + booking.getStatus().name().toLowerCase());
         }
-        if (!locked.vehicle().isActive() || locked.vehicle().isDeleted()) {
+        if (!locked.vehicle().isListed()) {
             throw new ConflictException("This listing is no longer active");
         }
         if (bookingRepository.existsOverlap(locked.vehicle().getId(), BookingStatus.BLOCKING,
@@ -272,7 +272,7 @@ public class BookingService {
         return toResponses(List.of(booking)).get(0);
     }
 
-    private List<BookingResponse> toResponses(List<Booking> bookings) {
+    public List<BookingResponse> toResponses(List<Booking> bookings) {
         if (bookings.isEmpty()) {
             return List.of();
         }

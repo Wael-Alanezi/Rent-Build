@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { errorMessage, fieldErrors } from '../../api/client.js'
 import { checkAvailability, createBooking, fetchBookedRanges } from '../../api/bookings.js'
+import { startConversation } from '../../api/conversations.js'
 import { useAuth } from '../../context/auth.js'
 import { formatRange, formatSAR, plural, todayIso } from '../../utils/format.js'
 import Alert from '../../components/Alert.jsx'
@@ -33,10 +34,43 @@ export default function BookingCard({ vehicle }) {
   if (user.role !== 'RENTER') {
     return <p className="small muted booking-box">Only renter accounts can book vehicles.</p>
   }
-  if (vehicle.availabilityStatus !== 'AVAILABLE') {
-    return <Alert type="warning">This vehicle is not available for booking right now.</Alert>
+  return (
+    <>
+      {vehicle.availabilityStatus === 'AVAILABLE' ? (
+        <BookingForm vehicle={vehicle} />
+      ) : (
+        <Alert type="warning">This vehicle is not available for booking right now.</Alert>
+      )}
+      <MessageOwnerButton vehicle={vehicle} />
+    </>
+  )
+}
+
+function MessageOwnerButton({ vehicle }) {
+  const navigate = useNavigate()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const open = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const conversation = await startConversation(vehicle.id)
+      navigate(`/messages/${conversation.id}`)
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
   }
-  return <BookingForm vehicle={vehicle} />
+
+  return (
+    <>
+      {error && <p className="field-error">{error}</p>}
+      <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={open}>
+        Message {vehicle.owner.name.split(' ')[0]}
+      </button>
+    </>
+  )
 }
 
 function BookingForm({ vehicle }) {

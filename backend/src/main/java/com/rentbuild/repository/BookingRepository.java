@@ -6,6 +6,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -54,6 +56,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @EntityGraph(attributePaths = {"vehicle", "vehicle.owner", "renter"})
     Optional<Booking> findWithDetailsById(Long id);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.owner", "renter"})
+    Page<Booking> findAllBy(Pageable pageable);
+
+    @EntityGraph(attributePaths = {"vehicle", "vehicle.owner", "renter"})
+    Page<Booking> findByStatus(BookingStatus status, Pageable pageable);
+
+    long countByVehicleOwnerIdAndStatus(Long ownerId, BookingStatus status);
+
+    long countByRenterIdAndStatus(Long renterId, BookingStatus status);
 
     @Query("select b.id from Booking b where b.status = com.rentbuild.entity.BookingStatus.APPROVED "
             + "and b.approvedUntil < :now")

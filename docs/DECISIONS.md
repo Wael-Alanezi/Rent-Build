@@ -178,3 +178,28 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Timestamps sent with their offset
 - **Chosen:** Responses send times as `OffsetDateTime` in Asia/Riyadh (`2026-10-03T01:59:28+03:00`).
 - **Why:** Found while testing the payment countdown: a plain `LocalDateTime` was read by the browser in its own time zone and was 3 hours off.
+
+## M6: Messaging, notifications and admin
+
+### One conversation per (vehicle, renter), enforced by the database
+- **Chosen:** `conversations` has `UNIQUE(vehicle_id, renter_id)`. Only renters can start a conversation (`POST /api/conversations` returns the existing one if there is one), and both participants can then send messages. If two "start" requests race, the second hits the unique key and simply reads the row the first one created.
+- **Why:** This matches the class diagram's renter ↔ owner communication without tying messages to a booking, since renters ask questions *before* booking. Owners can only reply; they can't contact renters out of the blue.
+- **Rejected:** Linking messages to `bookingId` as in the class diagram, which would make it impossible to ask anything before booking.
+
+### Polling instead of WebSockets
+- **Chosen:** The open chat polls every 5 s, the inbox every 15 s, and the navbar badges every 30 s (plus on each navigation). Unread state is a `read_at` timestamp, set in one bulk `UPDATE` when a thread is opened.
+- **Why:** It is simple, works through any proxy or free host, keeps the backend stateless (no sticky WebSocket sessions), and is fast enough for a rental conversation.
+- **Rejected:** STOMP/WebSockets. They are better for real-time chat, but need sticky sessions or a message broker to scale horizontally. This would be the upgrade path.
+
+### Notification badges from one summary endpoint
+- **Chosen:** `GET /api/summary` returns `{unreadMessages, pendingRequests, awaitingPayment}` using three indexed `COUNT` queries.
+- **Why:** It covers the activity diagram's "notify owner" step inside the app (owners see a Requests badge right after a renter books) with one cheap request.
+- **Rejected:** Email or SMS notifications, which need a provider account. Listed as a next step.
+
+### Deactivation takes effect immediately and cascades to listings
+- **Chosen:** Deactivating a user makes their next request return 401 (the JWT filter reloads the user). A deactivated owner's listings stop being "listed": `Vehicle.isListed()` and the search Specification both require `owner.active`. Admins can't deactivate themselves or other admins. Every change is audited.
+- **Why:** Moderation has to be immediate. Hiding a banned owner's machines is the expected behaviour, and nothing is deleted, so reactivating restores everything.
+
+### Demo mode protects the shared demo accounts
+- **Chosen:** With `DEMO_MODE=true`, seeded accounts are `demo_protected` and can't be deactivated. The admin console shows them with a "demo" tag, and the error suggests registering a fresh account to try the feature.
+- **Why:** On a public demo, one visitor shouldn't be able to lock the next visitor out of the recruiter-facing accounts.
