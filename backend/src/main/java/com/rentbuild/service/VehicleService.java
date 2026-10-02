@@ -4,23 +4,33 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentbuild.dto.PageResponse;
 import com.rentbuild.dto.VehicleRequest;
 import com.rentbuild.dto.VehicleResponse;
+import com.rentbuild.dto.VehicleSearchParams;
 import com.rentbuild.entity.AvailabilityStatus;
 import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
+import com.rentbuild.exception.BadRequestException;
 import com.rentbuild.exception.ForbiddenException;
 import com.rentbuild.exception.NotFoundException;
 import com.rentbuild.repository.PhotoRef;
 import com.rentbuild.repository.UserRepository;
 import com.rentbuild.repository.VehiclePhotoRepository;
 import com.rentbuild.repository.VehicleRepository;
+import com.rentbuild.repository.VehicleSpecifications;
 import com.rentbuild.security.CurrentUser;
 
 @Service
@@ -37,6 +47,53 @@ public class VehicleService {
         this.photoRepository = photoRepository;
         this.userRepository = userRepository;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<VehicleResponse> search(VehicleSearchParams params) {
+        if (params.minPrice() != null && params.maxPrice() != null
+                && params.minPrice().compareTo(params.maxPrice()) > 0) {
+            throw BadRequestException.field("maxPrice", "Maximum price must be greater than minimum price");
+        }
+        Specification<Vehicle> spec = Specification.allOf(
+                VehicleSpecifications.bookable(),
+                VehicleSpecifications.hasType(params.type()),
+                VehicleSpecifications.inCity(params.city()),
+                VehicleSpecifications.priceAtLeast(params.minPrice()),
+                VehicleSpecifications.priceAtMost(params.maxPrice()));
+        PageRequest pageRequest = PageRequest.of(params.pageOrDefault(), params.sizeOrDefault(),
+                sortFor(params.sortOrDefault()));
+        Page<Vehicle> page = vehicleRepository.findAll(spec, pageRequest);
+        return PageResponse.of(page, this::toResponses);
+    }
+
+    @Transactional(readOnly = true)
+    public VehicleResponse getPublic(Long id) {
+        return toResponse(loadPublic(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<VehicleResponse> compare(List<Long> ids) {
+        Set<Long> unique = new LinkedHashSet<>(ids);
+        if (unique.size() < 2 || unique.size() > 4) {
+            throw BadRequestException.field("ids", "Choose 2 to 4 different vehicles to compare");
+        }
+        Map<Long, Vehicle> found = new HashMap<>();
+        for (Vehicle vehicle : vehicleRepository.findWithOwnerByIdIn(new ArrayList<>(unique))) {
+            if (vehicle.isActive() && !vehicle.isDeleted()) {
+                found.put(vehicle.getId(), vehicle);
+            }
+        }
+        if (found.size() != unique.size()) {
+            throw new NotFoundException("One or more vehicles are no longer listed");
+        }
+        return toResponses(unique.stream().map(found::get).toList());
+    }
+
+    public Vehicle loadPublic(Long id) {
+        return vehicleRepository.findWithOwnerById(id)
+                .filter(v -> v.isActive() && !v.isDeleted())
+                .orElseThrow(() -> new NotFoundException("Vehicle not found"));
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +161,14 @@ public class VehicleService {
         return vehicles.stream()
                 .map(v -> VehicleResponse.from(v, photos.getOrDefault(v.getId(), List.of())))
                 .toList();
+    }
+
+    private Sort sortFor(VehicleSearchParams.SortOption option) {
+        return switch (option) {
+            case PRICE_ASC -> Sort.by("pricePerDay").ascending().and(Sort.by("id"));
+            case PRICE_DESC -> Sort.by("pricePerDay").descending().and(Sort.by("id"));
+            case NEWEST -> Sort.by("createdAt").descending().and(Sort.by("id").descending());
+        };
     }
 
     private void apply(Vehicle vehicle, VehicleRequest request) {

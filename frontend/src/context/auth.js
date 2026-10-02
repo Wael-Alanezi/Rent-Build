@@ -8,5 +8,6 @@ export function useAuth() {
 
 export function homeFor(role) {
   if (role === 'OWNER') return '/owner'
+  if (role === 'RENTER') return '/vehicles'
   return '/'
 }

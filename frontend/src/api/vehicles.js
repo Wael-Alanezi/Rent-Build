@@ -49,3 +49,15 @@ export async function uploadPhotos(id, files) {
 export async function deletePhoto(id, photoId) {
   return (await client.delete(`/owner/vehicles/${id}/photos/${photoId}`)).data
 }
+
+export async function searchVehicles(params) {
+  return (await client.get('/vehicles', { params })).data
+}
+
+export async function getVehicle(id) {
+  return (await client.get(`/vehicles/${id}`)).data
+}
+
+export async function compareVehicles(ids) {
+  return (await client.get('/vehicles/compare', { params: { ids: ids.join(',') } })).data
+}

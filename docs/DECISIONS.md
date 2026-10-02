@@ -85,3 +85,28 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 - **Chosen:** Enums with display labels, enforced again by CHECK constraints in the database and exposed through `GET /api/meta` so the forms and filters build their dropdowns from one source.
 - **Why:** The location filter must match exactly ("Riyadh" vs "riyadh " vs "Riyad"). Free text for the district (`area`) keeps listings descriptive.
 - **Rejected:** Free-text location, which makes filtering unreliable.
+
+## M3: Search, details and compare
+
+### JPA Specifications for optional filters
+- **Chosen:** `VehicleSpecifications` has one small predicate per filter (type, city, min and max price, bookable), combined with `Specification.allOf`. Spring Data handles paging and sorting.
+- **Why:** Each filter is optional, and Specifications skip the ones not set without string concatenation. Adding the date filter in M4 is one more predicate.
+- **Rejected:** One `@Query` with `(:type IS NULL OR v.type = :type)` clauses for every filter. It's harder to read, and the optimizer often can't use indexes with that pattern.
+
+### A fixed set of sort options and a page-size cap
+- **Chosen:** `sort` accepts only `NEWEST`, `PRICE_ASC` or `PRICE_DESC`, each with `id` as a tiebreaker. `size` is capped at 50.
+- **Why:** Clients can't sort on unindexed or internal columns, or ask for 10,000 rows in one request. The tiebreaker keeps page order stable, so a vehicle never shows up on two pages.
+- **Rejected:** Passing Spring's `Pageable` straight through, which accepts any property name.
+
+### Search only returns bookable vehicles
+- **Chosen:** Search only returns vehicles that are active, not deleted and AVAILABLE. The details page still opens for a listing the owner marked unavailable (it shows a badge), but returns 404 for deleted or admin-hidden listings.
+- **Why:** Renters shouldn't page through machines they can't book, but a shared link to a temporarily unavailable machine should still work.
+
+### Filters kept in the URL
+- **Chosen:** The search page reads its filters, sort and page from the query string and writes changes back with `useSearchParams`. Results are stored together with the query they belong to, so the loading state comes from comparing the two instead of being set in an effect.
+- **Why:** A search can be bookmarked or shared, and the browser back button works as expected. It also satisfies React's newer hooks lint rules (no synchronous setState in effects).
+- **Rejected:** Keeping filters only in component state, which loses them on refresh.
+
+### Compare list on the client, check on the server
+- **Chosen:** The vehicles picked for comparison (up to 4) are saved in localStorage. `GET /api/vehicles/compare?ids=` checks for 2 to 4 distinct ids and returns 404 if any listing has been removed since.
+- **Why:** Comparing works without logging in and survives a page reload. The server still enforces the rule, and the result can be shared as a URL.

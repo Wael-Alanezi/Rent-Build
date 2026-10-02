@@ -38,7 +38,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleInvalidBody(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
+            String message = error.isBindingFailure() ? "Invalid value for " + error.getField() : error.getDefaultMessage();
+            fieldErrors.putIfAbsent(error.getField(), message);
         }
         return respond(ApiError.of(HttpStatus.BAD_REQUEST, "Please correct the highlighted fields", fieldErrors));
     }
