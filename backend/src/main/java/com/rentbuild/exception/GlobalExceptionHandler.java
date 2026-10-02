@@ -21,6 +21,8 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import tools.jackson.databind.exc.MismatchedInputException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -71,6 +73,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
+        if (ex.getCause() instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
+            String field = mismatch.getPath().get(mismatch.getPath().size() - 1).getPropertyName();
+            if (field != null) {
+                String message = "Invalid value for " + field;
+                return respond(ApiError.of(HttpStatus.BAD_REQUEST, message, Map.of(field, message)));
+            }
+        }
         return respond(ApiError.of(HttpStatus.BAD_REQUEST, "Request body is missing or has an invalid format"));
     }
 

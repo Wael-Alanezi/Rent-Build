@@ -6,6 +6,7 @@ export function useAuth() {
   return useContext(AuthContext)
 }
 
-export function homeFor() {
+export function homeFor(role) {
+  if (role === 'OWNER') return '/owner'
   return '/'
 }

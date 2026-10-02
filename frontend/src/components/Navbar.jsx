@@ -28,6 +28,11 @@ export default function Navbar() {
           <NavLink to="/" end className="nav-link">
             Home
           </NavLink>
+          {user?.role === 'OWNER' && (
+            <NavLink to="/owner" className="nav-link">
+              My equipment
+            </NavLink>
+          )}
           <div className="nav-right">
             {user ? (
               <>

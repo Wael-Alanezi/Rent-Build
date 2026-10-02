@@ -59,3 +59,29 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Same error for an unknown email and a wrong password
 - **Chosen:** Both return 401 "Email or password is incorrect". The deactivated-account message is only shown after the password is correct.
 - **Why:** The login form can't be used to discover which emails are registered.
+
+## M2: Vehicle listings
+
+### Photos stored in MySQL instead of on local disk
+- **Chosen:** Each photo is a `MEDIUMBLOB` row in `vehicle_photos`, served by `GET /api/photos/{id}` with a 30-day `immutable` cache header.
+- **Why:** The backend keeps nothing on its own disk, so any number of instances can run, and free hosts like Render wipe the disk on every deploy anyway. Photo ids never change, so browsers and CDNs cache them aggressively. Limits (6 photos of 2 MB each) keep the free 1 GB database far from full.
+- **Rejected:** Saving files to the server's disk, which breaks with more than one instance and on hosts with temporary disks. S3 or another object store is the better choice at real scale, but it adds an account and credentials to a demo. It's listed as a next step.
+
+### File type checked from the bytes, not the file name
+- **Chosen:** `PhotoService.detectContentType` reads the first bytes of the file (JPEG `FF D8 FF`, PNG `89 50 4E 47…`, WEBP `RIFF….WEBP`) and ignores the extension and the browser's `Content-Type`.
+- **Why:** Both the name and the declared type are set by the client and are easy to fake. Checking the real file header stops someone from uploading a script renamed to `.png`. The type stored and served comes from the bytes, not from the request.
+
+### Photo bytes never loaded with vehicle data
+- **Chosen:** `Vehicle` has no photo collection. A single `select new PhotoRef(vehicleId, photoId)` query fetches only photo ids for a whole page of vehicles. Owners are loaded with `@EntityGraph`.
+- **Why:** A search page of 20 vehicles runs 2 queries, not 1 + 20 + 20, and never pulls megabytes of image data into memory.
+- **Rejected:** A `@OneToMany List<VehiclePhoto>` on `Vehicle`, which makes it far too easy to load every image by accident.
+
+### Separate flags for "deleted by owner" and "hidden by admin"
+- **Chosen:** `deleted_at` (owner soft delete) and `active` (admin moderation) are two different columns.
+- **Why:** An owner should still see a listing that an admin hid, with a "Hidden by admin" badge, but not one they deleted themselves. Soft deletes keep past bookings pointing at a real row.
+- **Rejected:** One `status` column. It mixes two people's decisions, so an admin re-enabling a listing could bring back one the owner had deleted.
+
+### Fixed lists for city and vehicle type
+- **Chosen:** Enums with display labels, enforced again by CHECK constraints in the database and exposed through `GET /api/meta` so the forms and filters build their dropdowns from one source.
+- **Why:** The location filter must match exactly ("Riyadh" vs "riyadh " vs "Riyad"). Free text for the district (`area`) keeps listings descriptive.
+- **Rejected:** Free-text location, which makes filtering unreliable.

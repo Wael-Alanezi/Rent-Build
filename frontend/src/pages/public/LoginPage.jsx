@@ -24,7 +24,10 @@ export default function LoginPage() {
 
   if (user) return <Navigate to={homeFor(user.role)} replace />
 
-  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value })
+  const change = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value })
+    if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: undefined })
+  }
 
   const submit = async (e) => {
     e.preventDefault()
