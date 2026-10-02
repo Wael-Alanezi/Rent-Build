@@ -5,7 +5,7 @@ import { useAuth } from '../../context/auth.js'
 import VehicleCard from '../../components/VehicleCard.jsx'
 
 const STEPS = [
-  ['1', 'Search and compare', 'Filter by type, city and price, then compare up to four machines side by side.'],
+  ['1', 'Search and compare', 'Filter by type, city, price and dates, then compare up to four machines side by side.'],
   ['2', 'Request a booking', 'Pick your dates and see the total cost instantly. The owner approves or declines.'],
   ['3', 'Pay and get to work', 'Pay securely online once approved. Your dates are locked, with no double bookings.'],
 ]

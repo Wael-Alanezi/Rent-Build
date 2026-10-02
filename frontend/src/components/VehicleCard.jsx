@@ -3,18 +3,19 @@ import { useCompare } from '../context/compare.js'
 import { formatSAR, plural } from '../utils/format.js'
 import VehicleImage from './VehicleImage.jsx'
 
-export default function VehicleCard({ vehicle }) {
+export default function VehicleCard({ vehicle, dates }) {
   const compare = useCompare()
   const selected = compare.has(vehicle.id)
+  const href = dates ? `/vehicles/${vehicle.id}?${dates}` : `/vehicles/${vehicle.id}`
 
   return (
     <article className="card vehicle-card">
-      <Link to={`/vehicles/${vehicle.id}`} className="vehicle-card-media">
+      <Link to={href} className="vehicle-card-media">
         <VehicleImage photoId={vehicle.photoIds[0]} alt={vehicle.model} />
         <span className="vehicle-card-type">{vehicle.typeLabel}</span>
       </Link>
       <div className="vehicle-card-body">
-        <Link to={`/vehicles/${vehicle.id}`} className="vehicle-card-title">
+        <Link to={href} className="vehicle-card-title">
           {vehicle.model}
         </Link>
         <p className="muted small">

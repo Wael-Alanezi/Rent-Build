@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -23,14 +24,18 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.rentbuild.dto.VehicleRequest;
 import com.rentbuild.dto.VehicleResponse;
+import com.rentbuild.entity.AuditAction;
 import com.rentbuild.entity.AvailabilityStatus;
+import com.rentbuild.entity.BookingStatus;
 import com.rentbuild.entity.City;
 import com.rentbuild.entity.Role;
 import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehicleType;
+import com.rentbuild.exception.ConflictException;
 import com.rentbuild.exception.ForbiddenException;
 import com.rentbuild.exception.NotFoundException;
+import com.rentbuild.repository.BookingRepository;
 import com.rentbuild.repository.PhotoRef;
 import com.rentbuild.repository.UserRepository;
 import com.rentbuild.repository.VehiclePhotoRepository;
@@ -48,6 +53,10 @@ class VehicleServiceTest {
     private VehiclePhotoRepository photoRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private BookingRepository bookingRepository;
+    @Mock
+    private AuditService auditService;
 
     private VehicleService service;
     private User owner;
@@ -56,7 +65,8 @@ class VehicleServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-03-01T09:00:00Z"), ZONE);
-        service = new VehicleService(vehicleRepository, photoRepository, userRepository, clock);
+        service = new VehicleService(vehicleRepository, photoRepository, userRepository, bookingRepository,
+                auditService, clock);
         owner = user(10L, Role.OWNER);
         ownerUser = CurrentUser.from(owner);
     }
@@ -118,13 +128,25 @@ class VehicleServiceTest {
     }
 
     @Test
-    void deleteIsSoftAndUsesClock() {
+    void deleteIsSoftUsesClockAndIsAudited() {
         Vehicle vehicle = vehicle(1L, owner);
         when(vehicleRepository.findWithOwnerById(1L)).thenReturn(Optional.of(vehicle));
 
         service.delete(1L, ownerUser);
 
         assertThat(vehicle.getDeletedAt()).isEqualTo(LocalDateTime.of(2026, 3, 1, 12, 0));
+        verify(auditService).record(10L, AuditAction.LISTING_DELETED, AuditService.VEHICLE, 1L, "Old model");
+    }
+
+    @Test
+    void deleteIsBlockedByUpcomingApprovedBooking() {
+        Vehicle vehicle = vehicle(1L, owner);
+        when(vehicleRepository.findWithOwnerById(1L)).thenReturn(Optional.of(vehicle));
+        when(bookingRepository.existsByVehicleIdAndStatusInAndEndDateGreaterThanEqual(
+                1L, BookingStatus.BLOCKING, LocalDate.of(2026, 3, 1))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(1L, ownerUser)).isInstanceOf(ConflictException.class);
+        assertThat(vehicle.getDeletedAt()).isNull();
     }
 
     private VehicleRequest request(String model) {

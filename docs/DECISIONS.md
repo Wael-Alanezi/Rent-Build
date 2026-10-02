@@ -110,3 +110,39 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Compare list on the client, check on the server
 - **Chosen:** The vehicles picked for comparison (up to 4) are saved in localStorage. `GET /api/vehicles/compare?ids=` checks for 2 to 4 distinct ids and returns 404 if any listing has been removed since.
 - **Why:** Comparing works without logging in and survives a page reload. The server still enforces the rule, and the result can be shared as a URL.
+
+## M4: Booking workflow and double-booking prevention
+
+### Vehicle row lock + READ COMMITTED + overlap check, all in one transaction
+- **Chosen:** `create`, `approve`, `reject`, `cancel` and `expireIfOverdue` each run in a `@Transactional(isolation = READ_COMMITTED)` method. Each one first runs `SELECT … FOR UPDATE` on the vehicle row (`findByIdForUpdate`), then loads the booking and checks for overlap (`start <= otherEnd AND otherStart <= end` against APPROVED/CONFIRMED), then writes.
+- **Why the lock:** Every change to the bookings of one vehicle goes through the same row lock, so they run one at a time. Different vehicles never wait on each other.
+- **Why READ COMMITTED:** MySQL's default REPEATABLE READ gives each transaction a snapshot taken at its first read. A transaction that waited for the lock would still read the old booking statuses from that snapshot and approve anyway. With READ COMMITTED, each statement after the lock sees the winner's commit.
+- **Measured, not assumed.** I ran `BookingConcurrencyIT` (10 threads approving 10 overlapping requests at the same moment, 5 repetitions) against real MySQL 8.4 in three setups:
+
+  | Setup | Result |
+  |---|---|
+  | Lock + REPEATABLE READ (default) | Failed all 5 runs: **10 of 10** approvals succeeded, a 10-way double booking |
+  | READ COMMITTED, no lock | Failed all 5 runs: InnoDB **deadlocks** (`CannotAcquireLockException`), shown to users as errors |
+  | Lock + READ COMMITTED (shipped) | Passes every run: exactly **1 APPROVED, 9 REJECTED** |
+
+- **Rejected:** A `booking_days` table with `UNIQUE(vehicle_id, day)`. It gives a pure database guarantee, but it stores one row per rented day and makes range queries and partial cancellations awkward. Also rejected: optimistic locking with `@Version` on the vehicle, which turns a busy vehicle into a retry storm and still needs the same overlap check.
+
+### Only APPROVED and CONFIRMED bookings block dates
+- **Chosen:** A PENDING request doesn't reserve anything. Approving one request automatically rejects every overlapping PENDING request in the same transaction, with an audit row for each.
+- **Why:** Renters can't block a machine just by sending requests. The owner chooses, and approving one request settles the competing ones at once.
+
+### Approval holds the dates for 24 hours
+- **Chosen:** Approval sets `approved_until = now + 24h`. `BookingExpiryJob` runs every 10 minutes and marks unpaid approvals EXPIRED. Each booking is expired under the same vehicle lock, so expiry and payment can't overwrite each other.
+- **Why:** An approved but unpaid booking shouldn't hold a machine forever. Payment verification (M5) also checks the window itself, so correctness doesn't depend on how often the job runs.
+
+### Price snapshot on the booking
+- **Chosen:** `bookings.price_per_day` and `total_cost` are copied when the request is made.
+- **Why:** If the owner changes the price later, existing requests keep the price the renter agreed to.
+
+### Audit rows in the same transaction as the action
+- **Chosen:** `AuditService.record` uses `Propagation.MANDATORY`, so it throws if called outside a transaction. It's always called from inside the business method.
+- **Why:** A booking change and its audit record are committed together or rolled back together. There can never be an approval with no audit row, or an audit row for an approval that was rolled back.
+
+### Inclusive whole-day bookings
+- **Chosen:** `days = end - start + 1`. A booking from the 5th to the 8th and one from the 8th to the 9th overlap (they share the 8th), while the 8th and the 9th are adjacent and free.
+- **Why:** Equipment is handed over per day. Unit tests cover the boundaries, and `BookingIT` covers the adjacent case against MySQL.

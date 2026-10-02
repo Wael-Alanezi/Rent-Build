@@ -1,6 +1,7 @@
 package com.rentbuild.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,12 +21,16 @@ import com.rentbuild.dto.PageResponse;
 import com.rentbuild.dto.VehicleRequest;
 import com.rentbuild.dto.VehicleResponse;
 import com.rentbuild.dto.VehicleSearchParams;
+import com.rentbuild.entity.AuditAction;
 import com.rentbuild.entity.AvailabilityStatus;
+import com.rentbuild.entity.BookingStatus;
 import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.exception.BadRequestException;
+import com.rentbuild.exception.ConflictException;
 import com.rentbuild.exception.ForbiddenException;
 import com.rentbuild.exception.NotFoundException;
+import com.rentbuild.repository.BookingRepository;
 import com.rentbuild.repository.PhotoRef;
 import com.rentbuild.repository.UserRepository;
 import com.rentbuild.repository.VehiclePhotoRepository;
@@ -39,13 +44,18 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final VehiclePhotoRepository photoRepository;
     private final UserRepository userRepository;
+    private final BookingRepository bookingRepository;
+    private final AuditService auditService;
     private final Clock clock;
 
     public VehicleService(VehicleRepository vehicleRepository, VehiclePhotoRepository photoRepository,
-                          UserRepository userRepository, Clock clock) {
+                          UserRepository userRepository, BookingRepository bookingRepository,
+                          AuditService auditService, Clock clock) {
         this.vehicleRepository = vehicleRepository;
         this.photoRepository = photoRepository;
         this.userRepository = userRepository;
+        this.bookingRepository = bookingRepository;
+        this.auditService = auditService;
         this.clock = clock;
     }
 
@@ -55,12 +65,20 @@ public class VehicleService {
                 && params.minPrice().compareTo(params.maxPrice()) > 0) {
             throw BadRequestException.field("maxPrice", "Maximum price must be greater than minimum price");
         }
+        if ((params.startDate() == null) != (params.endDate() == null)) {
+            throw BadRequestException.field(params.startDate() == null ? "startDate" : "endDate",
+                    "Choose both a start and an end date");
+        }
+        if (params.startDate() != null && params.endDate().isBefore(params.startDate())) {
+            throw BadRequestException.field("endDate", "End date must be on or after the start date");
+        }
         Specification<Vehicle> spec = Specification.allOf(
                 VehicleSpecifications.bookable(),
                 VehicleSpecifications.hasType(params.type()),
                 VehicleSpecifications.inCity(params.city()),
                 VehicleSpecifications.priceAtLeast(params.minPrice()),
-                VehicleSpecifications.priceAtMost(params.maxPrice()));
+                VehicleSpecifications.priceAtMost(params.maxPrice()),
+                VehicleSpecifications.freeBetween(params.startDate(), params.endDate()));
         PageRequest pageRequest = PageRequest.of(params.pageOrDefault(), params.sizeOrDefault(),
                 sortFor(params.sortOrDefault()));
         Page<Vehicle> page = vehicleRepository.findAll(spec, pageRequest);
@@ -112,6 +130,8 @@ public class VehicleService {
         Vehicle vehicle = new Vehicle(owner);
         apply(vehicle, request);
         vehicleRepository.save(vehicle);
+        auditService.record(user.id(), AuditAction.LISTING_CREATED, AuditService.VEHICLE, vehicle.getId(),
+                vehicle.getModel() + ", " + vehicle.getPricePerDay() + " SAR per day");
         return toResponse(vehicle);
     }
 
@@ -132,7 +152,13 @@ public class VehicleService {
     @Transactional
     public void delete(Long id, CurrentUser user) {
         Vehicle vehicle = loadOwned(id, user);
+        if (bookingRepository.existsByVehicleIdAndStatusInAndEndDateGreaterThanEqual(
+                id, BookingStatus.BLOCKING, LocalDate.now(clock))) {
+            throw new ConflictException("This vehicle has upcoming approved bookings. "
+                    + "You can delete it after they are completed");
+        }
         vehicle.setDeletedAt(LocalDateTime.now(clock));
+        auditService.record(user.id(), AuditAction.LISTING_DELETED, AuditService.VEHICLE, id, vehicle.getModel());
     }
 
     public Vehicle loadOwned(Long id, CurrentUser user) {

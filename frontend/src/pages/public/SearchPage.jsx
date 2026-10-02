@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { errorMessage, fieldErrors } from '../../api/client.js'
 import { fetchMeta, searchVehicles } from '../../api/vehicles.js'
+import { todayIso } from '../../utils/format.js'
 import Alert from '../../components/Alert.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import FormField from '../../components/FormField.jsx'
@@ -9,7 +10,7 @@ import Pagination from '../../components/Pagination.jsx'
 import Spinner from '../../components/Spinner.jsx'
 import VehicleCard from '../../components/VehicleCard.jsx'
 
-const FILTER_KEYS = ['type', 'city', 'minPrice', 'maxPrice']
+const FILTER_KEYS = ['type', 'city', 'minPrice', 'maxPrice', 'startDate', 'endDate']
 
 function filtersFrom(searchParams) {
   return Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']))
@@ -57,6 +58,10 @@ export default function SearchPage() {
   }
 
   const activeCount = FILTER_KEYS.filter((key) => searchParams.get(key)).length
+  const dates =
+    searchParams.get('startDate') && searchParams.get('endDate')
+      ? new URLSearchParams({ startDate: searchParams.get('startDate'), endDate: searchParams.get('endDate') }).toString()
+      : ''
 
   return (
     <div className="container page">
@@ -113,12 +118,12 @@ export default function SearchPage() {
                     </button>
                   }
                 >
-                  Try a different city, type or price range.
+                  Try different dates, a different city, type or price range.
                 </EmptyState>
               ) : (
                 <div className="grid grid-3 results-grid">
                   {result.content.map((vehicle) => (
-                    <VehicleCard key={vehicle.id} vehicle={vehicle} />
+                    <VehicleCard key={vehicle.id} vehicle={vehicle} dates={dates} />
                   ))}
                 </div>
               )}
@@ -165,6 +170,16 @@ function FiltersPanel({ initial, meta, errors, open, activeCount, onApply, onRes
             </option>
           ))}
         </FormField>
+        <div className="field">
+          <label htmlFor="field-startDate">Available dates</label>
+          <div className="date-pair">
+            <input id="field-startDate" name="startDate" type="date" className={errors.startDate ? 'input has-error' : 'input'}
+              min={todayIso()} value={draft.startDate} onChange={change} aria-label="Start date" />
+            <input id="field-endDate" name="endDate" type="date" className={errors.endDate ? 'input has-error' : 'input'}
+              min={draft.startDate || todayIso()} value={draft.endDate} onChange={change} aria-label="End date" />
+          </div>
+          {(errors.startDate || errors.endDate) && <span className="field-error">{errors.startDate || errors.endDate}</span>}
+        </div>
         <div className="field">
           <label htmlFor="field-minPrice">Price per day (SAR)</label>
           <div className="price-range">

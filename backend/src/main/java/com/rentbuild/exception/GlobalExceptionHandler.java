@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -87,6 +88,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> handleUploadSize(MaxUploadSizeExceededException ex) {
         return respond(ApiError.of(HttpStatus.BAD_REQUEST, "File is too large. The maximum size is 2 MB"));
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleLockFailure(PessimisticLockingFailureException ex) {
+        log.warn("Lock conflict: {}", ex.getMessage());
+        return respond(ApiError.of(HttpStatus.CONFLICT, "Someone else is updating this right now. Please try again"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

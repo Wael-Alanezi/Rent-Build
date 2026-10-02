@@ -1,6 +1,9 @@
 package com.rentbuild.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import org.springframework.format.annotation.DateTimeFormat;
 
 import com.rentbuild.entity.City;
 import com.rentbuild.entity.VehicleType;
@@ -13,6 +16,8 @@ public record VehicleSearchParams(
         City city,
         @DecimalMin(value = "0", message = "Minimum price cannot be negative") BigDecimal minPrice,
         @DecimalMin(value = "0", message = "Maximum price cannot be negative") BigDecimal maxPrice,
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
         SortOption sort,
         @Min(value = 0, message = "Page cannot be negative") Integer page,
         @Min(value = 1, message = "Size must be at least 1") Integer size) {

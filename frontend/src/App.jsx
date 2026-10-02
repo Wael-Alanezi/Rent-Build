@@ -13,10 +13,16 @@ import VehicleDetailsPage from './pages/public/VehicleDetailsPage.jsx'
 import ComparePage from './pages/public/ComparePage.jsx'
 import OwnerDashboard from './pages/owner/OwnerDashboard.jsx'
 import VehicleFormPage from './pages/owner/VehicleFormPage.jsx'
+import BookingRequestsPage from './pages/owner/BookingRequestsPage.jsx'
+import MyBookingsPage from './pages/renter/MyBookingsPage.jsx'
 import NotFoundPage from './pages/shared/NotFoundPage.jsx'
 
 function owner(element) {
   return <ProtectedRoute roles={['OWNER']}>{element}</ProtectedRoute>
+}
+
+function renter(element) {
+  return <ProtectedRoute roles={['RENTER']}>{element}</ProtectedRoute>
 }
 
 export default function App() {
@@ -33,7 +39,9 @@ export default function App() {
             <Route path="/vehicles" element={<SearchPage />} />
             <Route path="/vehicles/:id" element={<VehicleDetailsPage />} />
             <Route path="/compare" element={<ComparePage />} />
+            <Route path="/bookings" element={renter(<MyBookingsPage />)} />
             <Route path="/owner" element={owner(<OwnerDashboard />)} />
+            <Route path="/owner/bookings" element={owner(<BookingRequestsPage />)} />
             <Route path="/owner/vehicles/new" element={owner(<VehicleFormPage />)} />
             <Route path="/owner/vehicles/:id/edit" element={owner(<VehicleFormPage />)} />
             <Route path="*" element={<NotFoundPage />} />

@@ -8,6 +8,7 @@ import Alert from '../../components/Alert.jsx'
 import Spinner from '../../components/Spinner.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import VehicleImage from '../../components/VehicleImage.jsx'
+import BookingCard from './BookingCard.jsx'
 
 export default function VehicleDetailsPage() {
   const { id } = useParams()
@@ -99,6 +100,7 @@ function VehicleDetails({ id }) {
               <span className="muted"> / day</span>
             </div>
             <p className="muted small">Minimum rental {plural(vehicle.minRentalDays, 'day')}</p>
+            <BookingCard vehicle={vehicle} />
             <button className="btn btn-secondary btn-block" disabled={!selected && compare.full}
               onClick={() => compare.toggle(vehicle)}>
               {selected ? '✓ Added to compare' : 'Add to compare'}

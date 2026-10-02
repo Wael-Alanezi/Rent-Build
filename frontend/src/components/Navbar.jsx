@@ -34,10 +34,20 @@ export default function Navbar() {
           <NavLink to="/compare" className="nav-link">
             Compare
           </NavLink>
-          {user?.role === 'OWNER' && (
-            <NavLink to="/owner" className="nav-link">
-              My equipment
+          {user?.role === 'RENTER' && (
+            <NavLink to="/bookings" className="nav-link">
+              My bookings
             </NavLink>
+          )}
+          {user?.role === 'OWNER' && (
+            <>
+              <NavLink to="/owner" end className="nav-link">
+                My equipment
+              </NavLink>
+              <NavLink to="/owner/bookings" className="nav-link">
+                Requests
+              </NavLink>
+            </>
           )}
           <div className="nav-right">
             {user ? (

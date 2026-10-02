@@ -3,6 +3,11 @@ package com.rentbuild.seed;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,11 +23,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rentbuild.entity.AvailabilityStatus;
+import com.rentbuild.entity.Booking;
 import com.rentbuild.entity.Role;
 import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehiclePhoto;
 import com.rentbuild.entity.VehicleType;
+import com.rentbuild.repository.BookingRepository;
 import com.rentbuild.repository.UserRepository;
 import com.rentbuild.repository.VehiclePhotoRepository;
 import com.rentbuild.repository.VehicleRepository;
@@ -39,16 +46,20 @@ public class DataSeeder {
     private final UserRepository userRepository;
     private final VehicleRepository vehicleRepository;
     private final VehiclePhotoRepository photoRepository;
+    private final BookingRepository bookingRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     public DataSeeder(@Value("${app.seed.enabled}") boolean enabled, UserRepository userRepository,
                       VehicleRepository vehicleRepository, VehiclePhotoRepository photoRepository,
-                      PasswordEncoder passwordEncoder) {
+                      BookingRepository bookingRepository, PasswordEncoder passwordEncoder, Clock clock) {
         this.enabled = enabled;
         this.userRepository = userRepository;
         this.vehicleRepository = vehicleRepository;
         this.photoRepository = photoRepository;
+        this.bookingRepository = bookingRepository;
         this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -94,6 +105,42 @@ public class DataSeeder {
         }
         vehicleRepository.saveAll(vehicles);
         photoRepository.saveAll(photos);
+        seedBookings(vehicles, renters);
+    }
+
+    private void seedBookings(List<Vehicle> vehicles, List<User> renters) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Booking> bookings = new ArrayList<>();
+
+        bookings.add(booking(vehicles.get(0), renters.get(0), today.plusDays(5), today.plusDays(8)));
+        bookings.add(booking(vehicles.get(0), renters.get(1), today.plusDays(7), today.plusDays(9)));
+
+        Booking awaitingPayment = booking(vehicles.get(3), renters.get(0), today.plusDays(10), today.plusDays(12));
+        awaitingPayment.approve(now.minusHours(2), now.plusHours(22));
+        bookings.add(awaitingPayment);
+
+        Booking confirmed = booking(vehicles.get(1), renters.get(2), today.plusDays(3), today.plusDays(6));
+        confirmed.approve(now.minusDays(1), now.plusHours(23));
+        confirmed.confirm();
+        bookings.add(confirmed);
+
+        Booking rejected = booking(vehicles.get(7), renters.get(1), today.plusDays(2), today.plusDays(4));
+        rejected.reject(now.minusDays(2));
+        bookings.add(rejected);
+
+        Booking cancelled = booking(vehicles.get(8), renters.get(2), today.plusDays(14), today.plusDays(15));
+        cancelled.cancel(now.minusDays(1));
+        bookings.add(cancelled);
+
+        bookings.add(booking(vehicles.get(14), renters.get(2), today.plusDays(6), today.plusDays(10)));
+        bookingRepository.saveAll(bookings);
+    }
+
+    private Booking booking(Vehicle vehicle, User renter, LocalDate start, LocalDate end) {
+        int days = (int) ChronoUnit.DAYS.between(start, end) + 1;
+        BigDecimal total = vehicle.getPricePerDay().multiply(BigDecimal.valueOf(days));
+        return new Booking(vehicle, renter, start, end, days, vehicle.getPricePerDay(), total);
     }
 
     private User user(String name, String email, String phone, String hash, Role role) {

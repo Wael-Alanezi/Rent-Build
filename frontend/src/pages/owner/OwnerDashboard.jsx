@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { deleteVehicle, listMyVehicles, setAvailability } from '../../api/vehicles.js'
+import { listOwnerBookings } from '../../api/bookings.js'
 import { errorMessage } from '../../api/client.js'
 import { useAuth } from '../../context/auth.js'
 import { formatSAR, plural } from '../../utils/format.js'
@@ -15,11 +16,15 @@ export default function OwnerDashboard() {
   const [vehicles, setVehicles] = useState(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [pending, setPending] = useState(0)
 
   useEffect(() => {
     listMyVehicles()
       .then(setVehicles)
       .catch((err) => setError(errorMessage(err)))
+    listOwnerBookings('PENDING')
+      .then((list) => setPending(list.length))
+      .catch(() => {})
   }, [])
 
   const replace = (updated) => setVehicles((list) => list.map((v) => (v.id === updated.id ? updated : v)))
@@ -80,10 +85,10 @@ export default function OwnerDashboard() {
           <span className="stat-label">Available now</span>
           <span className="stat-value">{available}</span>
         </div>
-        <div className="card stat">
-          <span className="stat-label">Unavailable</span>
-          <span className="stat-value">{list.length - available - hidden}</span>
-        </div>
+        <Link to="/owner/bookings" className="card stat stat-link">
+          <span className="stat-label">Pending requests</span>
+          <span className="stat-value">{pending}</span>
+        </Link>
         <div className="card stat">
           <span className="stat-label">Hidden by admin</span>
           <span className="stat-value">{hidden}</span>

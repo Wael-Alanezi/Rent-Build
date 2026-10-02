@@ -1,13 +1,19 @@
 package com.rentbuild.repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import org.springframework.data.jpa.domain.Specification;
 
 import com.rentbuild.entity.AvailabilityStatus;
+import com.rentbuild.entity.Booking;
+import com.rentbuild.entity.BookingStatus;
 import com.rentbuild.entity.City;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehicleType;
+
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
 public final class VehicleSpecifications {
 
@@ -35,5 +41,21 @@ public final class VehicleSpecifications {
 
     public static Specification<Vehicle> priceAtMost(BigDecimal max) {
         return (root, query, cb) -> max == null ? null : cb.lessThanOrEqualTo(root.get("pricePerDay"), max);
+    }
+
+    public static Specification<Vehicle> freeBetween(LocalDate start, LocalDate end) {
+        return (root, query, cb) -> {
+            if (start == null || end == null) {
+                return null;
+            }
+            Subquery<Long> booked = query.subquery(Long.class);
+            Root<Booking> booking = booked.from(Booking.class);
+            booked.select(booking.get("id")).where(
+                    cb.equal(booking.get("vehicle"), root),
+                    booking.get("status").in(BookingStatus.BLOCKING),
+                    cb.lessThanOrEqualTo(booking.get("startDate"), end),
+                    cb.greaterThanOrEqualTo(booking.get("endDate"), start));
+            return cb.not(cb.exists(booked));
+        };
     }
 }

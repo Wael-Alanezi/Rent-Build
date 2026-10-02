@@ -23,3 +23,13 @@ export function formatDateTime(value) {
 export function plural(count, word) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
+
+export function todayIso() {
+  const now = new Date()
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+  return local.toISOString().slice(0, 10)
+}
+
+export function formatRange(start, end) {
+  return start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`
+}

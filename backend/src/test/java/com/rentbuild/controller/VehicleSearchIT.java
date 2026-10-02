@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.rentbuild.entity.AvailabilityStatus;
@@ -21,15 +20,11 @@ import com.rentbuild.entity.Role;
 import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehicleType;
-import com.rentbuild.repository.VehicleRepository;
 import com.rentbuild.support.IntegrationTest;
 
 class VehicleSearchIT extends IntegrationTest {
 
     private static final AtomicInteger NEXT_BAND = new AtomicInteger();
-
-    @Autowired
-    private VehicleRepository vehicleRepository;
 
     private int base;
     private Vehicle excavatorRiyadh;
