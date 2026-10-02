@@ -268,3 +268,7 @@ Frontend on **Vercel**, API on **Render** (Docker, `render.yaml` blueprint), dat
 **Full-stack implementation (this repository):** **Wael Alanezi**, Software Engineering student at Prince Sultan University. Implemented with Claude Code as an AI pair programmer.
 
 The vehicle illustrations are original SVG artwork made for this project.
+
+## License
+
+[MIT](LICENSE) © 2026 Wael Alanezi
