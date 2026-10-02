@@ -15,6 +15,8 @@ import OwnerDashboard from './pages/owner/OwnerDashboard.jsx'
 import VehicleFormPage from './pages/owner/VehicleFormPage.jsx'
 import BookingRequestsPage from './pages/owner/BookingRequestsPage.jsx'
 import MyBookingsPage from './pages/renter/MyBookingsPage.jsx'
+import PaymentPage from './pages/renter/PaymentPage.jsx'
+import PaymentCallbackPage from './pages/renter/PaymentCallbackPage.jsx'
 import NotFoundPage from './pages/shared/NotFoundPage.jsx'
 
 function owner(element) {
@@ -40,6 +42,8 @@ export default function App() {
             <Route path="/vehicles/:id" element={<VehicleDetailsPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/bookings" element={renter(<MyBookingsPage />)} />
+            <Route path="/payments/callback" element={renter(<PaymentCallbackPage />)} />
+            <Route path="/payments/:bookingId" element={renter(<PaymentPage />)} />
             <Route path="/owner" element={owner(<OwnerDashboard />)} />
             <Route path="/owner/bookings" element={owner(<BookingRequestsPage />)} />
             <Route path="/owner/vehicles/new" element={owner(<VehicleFormPage />)} />

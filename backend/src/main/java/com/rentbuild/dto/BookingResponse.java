@@ -2,7 +2,7 @@ package com.rentbuild.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 import com.rentbuild.entity.Booking;
 import com.rentbuild.entity.BookingStatus;
@@ -19,9 +19,9 @@ public record BookingResponse(
         BigDecimal totalCost,
         BookingStatus status,
         String paymentStatus,
-        LocalDateTime approvedUntil,
-        LocalDateTime decidedAt,
-        LocalDateTime createdAt) {
+        OffsetDateTime approvedUntil,
+        OffsetDateTime decidedAt,
+        OffsetDateTime createdAt) {
 
     public record VehicleSummary(Long id, String model, String typeLabel, String cityLabel, String area,
                                  Long photoId, PersonSummary owner) {
@@ -40,6 +40,7 @@ public record BookingResponse(
                 booking.getStartDate(), booking.getEndDate(), booking.getDays(), booking.getPricePerDay(),
                 booking.getTotalCost(), booking.getStatus(),
                 booking.getStatus() == BookingStatus.CONFIRMED ? "PAID" : "UNPAID",
-                booking.getApprovedUntil(), booking.getDecidedAt(), booking.getCreatedAt());
+                Times.riyadh(booking.getApprovedUntil()), Times.riyadh(booking.getDecidedAt()),
+                Times.riyadh(booking.getCreatedAt()));
     }
 }

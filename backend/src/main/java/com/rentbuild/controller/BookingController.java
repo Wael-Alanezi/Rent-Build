@@ -41,6 +41,11 @@ public class BookingController {
         return bookingService.listForRenter(user);
     }
 
+    @GetMapping("/{id}")
+    public BookingResponse get(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return bookingService.getForRenter(id, user);
+    }
+
     @PatchMapping("/{id}/cancel")
     public BookingResponse cancel(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
         return bookingService.cancel(id, user);

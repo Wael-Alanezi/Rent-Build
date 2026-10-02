@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { errorMessage } from '../../api/client.js'
 import { cancelBooking, listMyBookings } from '../../api/bookings.js'
 import Alert from '../../components/Alert.jsx'
 import BookingRow from '../../components/BookingRow.jsx'
+import Countdown from '../../components/Countdown.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import Spinner from '../../components/Spinner.jsx'
 
 export default function MyBookingsPage() {
+  const location = useLocation()
   const [bookings, setBookings] = useState(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
@@ -45,6 +47,7 @@ export default function MyBookingsPage() {
           Find equipment
         </Link>
       </div>
+      <Alert type="success">{location.state?.notice}</Alert>
       <Alert>{error}</Alert>
       {bookings && bookings.length === 0 && (
         <EmptyState
@@ -62,6 +65,15 @@ export default function MyBookingsPage() {
         {bookings?.map((booking) => (
           <BookingRow key={booking.id} booking={booking} person={`Owner: ${booking.vehicle.owner.name}`}>
             {booking.status === 'PENDING' && <span className="small muted">Waiting for the owner</span>}
+            {booking.status === 'APPROVED' && (
+              <>
+                <Countdown until={booking.approvedUntil} />
+                <Link to={`/payments/${booking.id}`} className="btn btn-accent btn-sm">
+                  Pay now
+                </Link>
+              </>
+            )}
+            {booking.status === 'CONFIRMED' && <span className="badge badge-success">Paid</span>}
             {(booking.status === 'PENDING' || booking.status === 'APPROVED') && (
               <button className="btn btn-danger btn-sm" disabled={busyId === booking.id} onClick={() => cancel(booking)}>
                 Cancel

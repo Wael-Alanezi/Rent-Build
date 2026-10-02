@@ -4,6 +4,8 @@ app:
   seed:
     enabled: false
   frontend-url: http://localhost:5173
+  moyasar:
+    webhook-secret: test-webhook-secret
 
 logging:
   level:

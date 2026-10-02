@@ -200,6 +200,20 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
+    public BookingResponse getForRenter(Long bookingId, CurrentUser renter) {
+        return getForRenterOrSystem(bookingId, renter.id());
+    }
+
+    public BookingResponse getForRenterOrSystem(Long bookingId, Long renterId) {
+        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+                .orElseThrow(() -> new NotFoundException("Booking not found"));
+        if (renterId != null && !booking.getRenter().getId().equals(renterId)) {
+            throw new ForbiddenException("You can only view your own bookings");
+        }
+        return toResponse(booking);
+    }
+
+    @Transactional(readOnly = true)
     public List<BookingResponse> listForRenter(CurrentUser renter) {
         return toResponses(bookingRepository.findByRenterIdOrderByCreatedAtDesc(renter.id()));
     }

@@ -146,3 +146,35 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Inclusive whole-day bookings
 - **Chosen:** `days = end - start + 1`. A booking from the 5th to the 8th and one from the 8th to the 9th overlap (they share the 8th), while the 8th and the 9th are adjacent and free.
 - **Why:** Equipment is handed over per day. Unit tests cover the boundaries, and `BookingIT` covers the adjacent case against MySQL.
+
+## M5: Payments (Moyasar sandbox + mock gateway)
+
+### A small `PaymentGateway` interface with two implementations
+- **Chosen:** `PaymentGateway { name(); publishableKey(); fetchPayment(id) }`, implemented by `MoyasarPaymentGateway` (Spring `RestClient`, Basic auth with the secret key) and `MockPaymentGateway` (in-memory). `PAYMENT_PROVIDER=moyasar|mock` picks one with `@ConditionalOnProperty`. The mock-pay endpoint only exists in mock mode.
+- **Why:** The app runs end to end with no keys (CI, local demo, reviewers), while the code path that confirms bookings is the same for both providers. Moyasar mode refuses to start if its keys are missing.
+- **Rejected:** Calling Moyasar directly from the service, which makes the payment flow impossible to test without the network.
+
+### Never trust the browser: the server fetches the payment again
+- **Chosen:** After the 3-D Secure redirect, the frontend only sends `{bookingId, paymentId}`. The backend fetches the payment from Moyasar and checks: status `paid`, currency `SAR`, amount equal to `total_cost × 100` (halalas), the booking id from `metadata.booking_id` (or the description `Rent & Build booking #id` as a fallback), that the booking belongs to this renter, and that it is APPROVED and still inside its payment window.
+- **Why:** The redirect's query string (`?status=paid`) is controlled by the user. Only the provider's own record of the payment counts.
+
+### Card data never touches our servers
+- **Chosen:** Moyasar's hosted form (`cdn.moyasar.com/mpf/1.15.0`) collects card details and sends them straight to Moyasar. We store only the provider's payment id, the amount, the currency and the status.
+- **Why:** It keeps the app out of PCI-DSS scope, and the "sensitive data protected" NFR is met by not holding the data at all.
+
+### Network call outside the transaction; result recorded even on failure
+- **Chosen:** `PaymentService.verify` calls the provider first, outside any transaction. A `TransactionTemplate` at READ COMMITTED then takes the same vehicle row lock as the booking code and applies the result. Failures are saved as FAILED payments, with an audit row, and committed before the 409 goes back to the user.
+- **Why:** No database lock is held while waiting on a slow HTTP call. Throwing inside the transaction would roll back the evidence of a failed or suspicious payment.
+
+### Exactly-once confirmation, enforced three ways
+1. `UNIQUE(provider_payment_id)`: the same payment can't be recorded twice. A replayed callback or webhook finds the existing PAID row and does nothing.
+2. Generated column `paid_booking_id = IF(status='PAID', booking_id, NULL)` with `UNIQUE`: MySQL allows any number of FAILED attempts but only one PAID payment per booking. `PaymentIT` proves the database rejects a second one.
+3. The vehicle row lock serializes payment confirmation with expiry and cancellation, so a booking can't be expired and confirmed at the same moment.
+
+### Webhook as a safety net
+- **Chosen:** `POST /api/payments/webhook/moyasar` compares `secret_token` with `MessageDigest.isEqual` (constant time), ignores the payload's amounts and status, fetches the payment from Moyasar by id, and runs the same verification.
+- **Why:** If the renter closes the tab after paying, the booking is still confirmed. A forged webhook can't confirm anything, because the data comes from Moyasar's API, not from the request.
+
+### Timestamps sent with their offset
+- **Chosen:** Responses send times as `OffsetDateTime` in Asia/Riyadh (`2026-10-03T01:59:28+03:00`).
+- **Why:** Found while testing the payment countdown: a plain `LocalDateTime` was read by the browser in its own time zone and was 3 hours off.

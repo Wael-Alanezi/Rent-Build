@@ -24,12 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rentbuild.entity.AvailabilityStatus;
 import com.rentbuild.entity.Booking;
+import com.rentbuild.entity.Payment;
 import com.rentbuild.entity.Role;
 import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehiclePhoto;
 import com.rentbuild.entity.VehicleType;
 import com.rentbuild.repository.BookingRepository;
+import com.rentbuild.repository.PaymentRepository;
 import com.rentbuild.repository.UserRepository;
 import com.rentbuild.repository.VehiclePhotoRepository;
 import com.rentbuild.repository.VehicleRepository;
@@ -47,17 +49,20 @@ public class DataSeeder {
     private final VehicleRepository vehicleRepository;
     private final VehiclePhotoRepository photoRepository;
     private final BookingRepository bookingRepository;
+    private final PaymentRepository paymentRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public DataSeeder(@Value("${app.seed.enabled}") boolean enabled, UserRepository userRepository,
                       VehicleRepository vehicleRepository, VehiclePhotoRepository photoRepository,
-                      BookingRepository bookingRepository, PasswordEncoder passwordEncoder, Clock clock) {
+                      BookingRepository bookingRepository, PaymentRepository paymentRepository,
+                      PasswordEncoder passwordEncoder, Clock clock) {
         this.enabled = enabled;
         this.userRepository = userRepository;
         this.vehicleRepository = vehicleRepository;
         this.photoRepository = photoRepository;
         this.bookingRepository = bookingRepository;
+        this.paymentRepository = paymentRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
@@ -135,6 +140,11 @@ public class DataSeeder {
 
         bookings.add(booking(vehicles.get(14), renters.get(2), today.plusDays(6), today.plusDays(10)));
         bookingRepository.saveAll(bookings);
+
+        Payment payment = new Payment(confirmed, "MOCK", "mock_seed_" + confirmed.getId(),
+                confirmed.getTotalCost().movePointRight(2).longValueExact(), "SAR");
+        payment.markPaid();
+        paymentRepository.save(payment);
     }
 
     private Booking booking(Vehicle vehicle, User renter, LocalDate start, LocalDate end) {
