@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:perf-only-secret-not-for-production-0123456789}
+  seed:
+    enabled: false
+  perf:
+    vehicles: 100000
+    owners: 50
+    renters: 500

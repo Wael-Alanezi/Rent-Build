@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,16 +47,19 @@ public class VehicleService {
     private final BookingRepository bookingRepository;
     private final AuditService auditService;
     private final Clock clock;
+    private final int countLimit;
 
     public VehicleService(VehicleRepository vehicleRepository, VehiclePhotoRepository photoRepository,
                           UserRepository userRepository, BookingRepository bookingRepository,
-                          AuditService auditService, Clock clock) {
+                          AuditService auditService, Clock clock,
+                          @Value("${app.search.count-limit:1000}") int countLimit) {
         this.vehicleRepository = vehicleRepository;
         this.photoRepository = photoRepository;
         this.userRepository = userRepository;
         this.bookingRepository = bookingRepository;
         this.auditService = auditService;
         this.clock = clock;
+        this.countLimit = countLimit;
     }
 
     @Transactional(readOnly = true)
@@ -81,8 +84,14 @@ public class VehicleService {
                 VehicleSpecifications.freeBetween(params.startDate(), params.endDate()));
         PageRequest pageRequest = PageRequest.of(params.pageOrDefault(), params.sizeOrDefault(),
                 sortFor(params.sortOrDefault()));
-        Page<Vehicle> page = vehicleRepository.findAll(spec, pageRequest);
-        return PageResponse.of(page, this::toResponses);
+        List<Vehicle> vehicles = vehicleRepository.findPagePlusOne(spec, pageRequest);
+        boolean hasNext = vehicles.size() > pageRequest.getPageSize();
+        if (hasNext) {
+            vehicles = vehicles.subList(0, pageRequest.getPageSize());
+        }
+        long counted = vehicleRepository.countUpTo(spec, countLimit + 1);
+        return PageResponse.capped(toResponses(vehicles), pageRequest.getPageNumber(), pageRequest.getPageSize(),
+                counted, countLimit, hasNext);
     }
 
     @Transactional(readOnly = true)

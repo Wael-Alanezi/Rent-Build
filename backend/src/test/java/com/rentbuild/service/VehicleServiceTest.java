@@ -66,7 +66,7 @@ class VehicleServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-03-01T09:00:00Z"), ZONE);
         service = new VehicleService(vehicleRepository, photoRepository, userRepository, bookingRepository,
-                auditService, clock);
+                auditService, clock, 1000);
         owner = user(10L, Role.OWNER);
         ownerUser = CurrentUser.from(owner);
     }

@@ -107,7 +107,11 @@ export default function SearchPage() {
           {result && (
             <>
               <p className="muted results-count">
-                {result.totalElements === 1 ? '1 vehicle found' : `${result.totalElements} vehicles found`}
+                {result.approximate
+                  ? `${result.totalElements.toLocaleString('en-US')}+ vehicles found`
+                  : result.totalElements === 1
+                    ? '1 vehicle found'
+                    : `${result.totalElements} vehicles found`}
               </p>
               {result.content.length === 0 ? (
                 <EmptyState
@@ -127,7 +131,8 @@ export default function SearchPage() {
                   ))}
                 </div>
               )}
-              <Pagination page={result.page} totalPages={result.totalPages} onChange={goToPage} />
+              <Pagination page={result.page} totalPages={result.totalPages} hasNext={result.hasNext}
+                approximate={result.approximate} onChange={goToPage} />
             </>
           )}
         </section>

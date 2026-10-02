@@ -16,6 +16,7 @@ export default function HomePage() {
   const [meta, setMeta] = useState(null)
   const [featured, setFeatured] = useState([])
   const [total, setTotal] = useState(null)
+  const [approximate, setApproximate] = useState(false)
   const [query, setQuery] = useState({ type: '', city: '' })
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export default function HomePage() {
       .then((page) => {
         setFeatured(page.content)
         setTotal(page.totalElements)
+        setApproximate(page.approximate)
       })
       .catch(() => {})
   }, [])
@@ -74,7 +76,12 @@ export default function HomePage() {
               </select>
               <button className="btn btn-accent">Search</button>
             </form>
-            {total !== null && <p className="hero-note">{total} machines available to book right now</p>}
+            {total !== null && (
+              <p className="hero-note">
+                {total.toLocaleString('en-US')}
+                {approximate ? '+' : ''} machines available to book right now
+              </p>
+            )}
           </div>
         </div>
       </section>

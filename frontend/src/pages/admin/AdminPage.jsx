@@ -128,7 +128,7 @@ function AdminTable({ resource }) {
               {resource === 'audit-logs' && <AuditRows rows={data.content} />}
             </table>
           </div>
-          <Pagination page={data.page} totalPages={data.totalPages} onChange={(page) => setFilters({ ...filters, page })} />
+          <Pagination page={data.page} totalPages={data.totalPages} hasNext={data.hasNext} onChange={(page) => setFilters({ ...filters, page })} />
         </>
       )}
     </>
