@@ -8,7 +8,7 @@ Rent & Build deploys as three parts:
 | Spring Boot API (Docker) | Render free web service | Railway Hobby |
 | MySQL 8 | Aiven free MySQL | Railway MySQL |
 
-Option A costs nothing. The trade-off is that Render's free service sleeps after about 15 minutes without traffic, so the first request after that can take up to a minute while it wakes up. Option B (Railway) costs about $5 per month after the trial and has no cold starts.
+Option A costs nothing. The trade-off is that Render's free service sleeps after about 15 minutes without traffic, so the first request after that waits while the API starts again. Measured locally with the free instance's limits (`docker run --cpus=0.1 --memory=512m`, demo profile), the API took **275–283 s (about 4.5–5 minutes)** to become healthy, both on a first deploy and on a restart with existing data. Render's own wake-up (routing and starting the container) adds to that, so the real time on Render may differ. It fits in memory: peak 357 MiB of 512 MiB, with no out-of-memory kills. Option B (Railway) costs about $5 per month after the trial and has no cold starts.
 
 You need a GitHub account with this repository, plus accounts on Vercel and Render (or Railway) and Aiven. A Moyasar account is optional and only needed for real sandbox payments.
 
@@ -43,7 +43,12 @@ Secrets only ever go into the hosting dashboards. Never commit them.
 3. Your JDBC URL is `jdbc:mysql://HOST:PORT/defaultdb?sslMode=REQUIRED`. Aiven requires SSL.
 4. You don't need to create tables: Flyway runs the migrations on the API's first start. Aiven enables `sql_require_primary_key`, and every table (including Flyway's history table) has a primary key.
 
-Aiven may power off a free service that has been idle for a long time. If the API logs connection errors after a long break, power the service back on from the Aiven console.
+#### If Aiven has powered off the database
+Aiven can power off a free service that has been idle for a while (their free-plan docs give the exact rules). The data is kept, but the API can't connect: its logs show `Communications link failure`, and `/api/actuator/health` reports `DOWN`. To bring it back:
+1. Open the [Aiven Console](https://console.aiven.io), select your project, then **Services**, and open the MySQL service. Its status shows as powered off.
+2. Click **Power on**. With the Aiven CLI, run `avn service update <service-name> --power-on`.
+3. Wait until the status is **Running**. This usually takes a few minutes.
+4. The host, port and credentials stay the same, so nothing changes on Render. The API's connection pool reconnects by itself on the next request. If health still says `DOWN` after a minute, choose **Manual Deploy → Restart service** in Render.
 
 ### 2. API on Render
 1. In Render, choose **New → Blueprint** and select this repository. Render reads `render.yaml` and creates the `rent-build-api` Docker web service from `backend/Dockerfile`.
@@ -109,6 +114,12 @@ Aiven may power off a free service that has been idle for a long time. If the AP
 5. Pay for an approved booking with one of the cards from Moyasar's official test-card list: https://docs.moyasar.com/guides/card-payments/test-cards
 6. After 3-D Secure, Moyasar redirects to `/payments/callback`. The API then fetches the payment from Moyasar and confirms the booking. The webhook confirms it too if the browser was closed before the redirect.
 
+**Webhooks and Render's sleep (Option A).** The free API sleeps when idle, so a Moyasar webhook can arrive during a cold start and time out before the API is up. In the normal flow this doesn't lose a booking: the renter's browser returns to `/payments/callback`, which calls `POST /api/payments/verify`, and the API fetches the payment from Moyasar and confirms it. The webhook is only a safety net.
+
+The one gap is when the renter closes the tab before the redirect *and* the webhook hits a cold start. Then nothing confirms the payment until a webhook gets through. Check Moyasar's webhook settings for its retry behaviour; it couldn't be verified while writing this guide. To avoid the gap:
+- During demos and tests, keep the API awake with a free uptime monitor that calls `/api/actuator/health` every 10 minutes.
+- For real payments, use Option B (Railway), where the API never sleeps.
+
 Never put live keys (`pk_live_...` / `sk_live_...`) on the public demo.
 
 ---
@@ -133,5 +144,5 @@ The test creates its own listing, booking and messages each run, so it can be re
 | Browser console shows a CORS error | `FRONTEND_URL` doesn't exactly match the Vercel origin (check `https`, no trailing slash) |
 | API exits at start with `JWT_SECRET must be at least 32 bytes long` | Set a longer secret |
 | `Communications link failure` in the API logs | Wrong host or port, the Aiven service is powered off, or `?sslMode=REQUIRED` is missing |
-| First request takes about 50 s | Render free service waking from sleep (expected on Option A) |
+| First request takes several minutes | Render free service waking from sleep (expected on Option A; measured locally at 0.1 CPU: about 4.5–5 minutes to healthy) |
 | Payment page says it could not load the payment form | `cdn.moyasar.com` is blocked by a network or browser extension |

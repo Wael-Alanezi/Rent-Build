@@ -29,7 +29,7 @@ Built by **Wael Alanezi**, a Software Engineering student at Prince Sultan Unive
 | Owner | `owner1@rentbuild.sa` | `Password123!` |
 | Admin | `admin@rentbuild.sa` | `Password123!` |
 
-The login page has one-click buttons for each role. Payments run in **test mode** by default, so no card is charged and the server still verifies every payment. To try real Moyasar sandbox payments, see [DEPLOYMENT.md](docs/DEPLOYMENT.md#moyasar-sandbox-payments-optional). The interactive API docs are at `/api/swagger-ui.html`.
+The login page has one-click buttons for each role. Payments run in **test mode** by default, so no card is charged and the server still verifies every payment. **Payment status:** the payment flow is verified against a mocked Moyasar API; a live sandbox test is pending deployment. To set up Moyasar sandbox payments, see [DEPLOYMENT.md](docs/DEPLOYMENT.md#moyasar-sandbox-payments-optional). The interactive API docs are at `/api/swagger-ui.html`.
 
 ## Features
 
@@ -46,7 +46,7 @@ The login page has one-click buttons for each role. Payments run in **test mode*
 
 - **Double booking is impossible, and there's a test that proves it.** Each booking write locks the vehicle row (`SELECT … FOR UPDATE`), runs at `READ COMMITTED`, checks for overlap, and writes in one transaction. `BookingConcurrencyIT` fires 10 simultaneous approvals for overlapping dates at real MySQL and asserts exactly one wins, 5 times in a row in CI. Removing either safeguard makes the test fail: under MySQL's default REPEATABLE READ, **10 of 10** approvals succeeded, and without the lock InnoDB deadlocked ([details](docs/DECISIONS.md#m4-booking-workflow-and-double-booking-prevention)).
 - **JWT plus role-based access in two layers.** Stateless HS256 tokens. URL rules decide which role reaches `/api/owner/**`, `/api/admin/**` and so on, and services check ownership ("is this your booking?"). The JWT filter reloads the user on every request, so deactivating an account takes effect on the next call. Failed logins are rate-limited (429 after 5).
-- **Payment integration that doesn't trust the browser.** Moyasar's hosted form keeps card data off our servers. After the redirect, the backend fetches the payment from Moyasar and checks status, currency, the amount in halalas, booking id, renter and payment window under the same row lock. A webhook (secret compared in constant time) covers closed tabs, and replays do nothing. A generated column plus a `UNIQUE` index lets **MySQL itself** allow only one PAID payment per booking.
+- **Payment integration that doesn't trust the browser.** Moyasar's hosted form keeps card data off our servers. After the redirect, the backend fetches the payment from Moyasar and checks status, currency, the amount in halalas, booking id, renter and payment window under the same row lock. A webhook (secret compared in constant time) covers closed tabs, and replays do nothing. A generated column plus a `UNIQUE` index lets **MySQL itself** allow only one PAID payment per booking. The flow is verified against a mocked Moyasar API; a live sandbox test is pending deployment.
 - **Audit log in the same transaction.** Bookings created, approved, rejected, cancelled and expired, listings created and deleted, users deactivated and payments are all recorded through `AuditService` with `Propagation.MANDATORY`, so an audit row is committed or rolled back together with the action.
 - **Measured performance.** On 100,000 vehicles and 200,000 bookings, with k6 on the same 4-core VM as the API and MySQL, indexes and a capped count brought search p95 at 20 VUs from **2,743 ms to 259 ms**. At 2× load (40 VUs) it is **426 ms with 0% errors**, and throughput went from 16.6 to **164.5 req/s**.
 - **Tests at every level, in CI.** 91 unit tests, 96 integration tests on **real MySQL 8.4 via Testcontainers** (no H2), and a Playwright end-to-end test against the full `docker compose` stack. **90.9% line coverage** (94.0% on services), with no JaCoCo exclusions.
@@ -250,7 +250,7 @@ Errors always look like `{"status": 409, "error": "Conflict", "message": "...", 
 
 ## Deployment
 
-Frontend on **Vercel**, API on **Render** (Docker, `render.yaml` blueprint), database on **Aiven** free MySQL, all on free tiers. Railway is documented as a paid alternative with no cold starts. The free API sleeps when idle, so **the first request may take up to a minute**. Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Frontend on **Vercel**, API on **Render** (Docker, `render.yaml` blueprint), database on **Aiven** free MySQL, all on free tiers. Railway is documented as a paid alternative with no cold starts. The free API sleeps when idle, so **the first request after a sleep can take about 5 minutes**: under Render's free limits (0.1 CPU, 512 MB), simulated locally with `docker run --cpus=0.1 --memory=512m`, the API took 275–283 s to become healthy. Render's own wake-up adds to that. Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## What I would do next
 
