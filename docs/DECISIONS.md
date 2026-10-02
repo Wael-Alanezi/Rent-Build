@@ -236,6 +236,7 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Free hosting by default, with honest trade-offs
 - **Chosen:** Vercel (static) + Render free (Docker) + Aiven free MySQL. Railway is documented as the paid alternative with no cold starts. Render reads `render.yaml`, so the service is defined in code.
 - **Why:** The demo costs nothing to keep online. The README tells visitors about the cold start up front instead of hiding it.
+- **Update (M8):** superseded. After measuring the free tier's cold start, the public demo moved to Railway. See [Railway for the public demo](#railway-for-the-public-demo-after-measuring-the-free-tier).
 
 ### Nightly demo reset
 - **Chosen:** When `DEMO_MODE=true`, `DemoResetJob` runs at 03:00 Riyadh time. In one transaction, it deletes all rows in foreign-key order and reseeds the demo data with dates relative to "today".
@@ -274,3 +275,10 @@ All numbers below come from [PERFORMANCE.md](PERFORMANCE.md): 100,000 vehicles a
 ### The perf profile only runs against a local database
 - **Chosen:** `PerfDataGenerator` exists only under the `perf` profile and refuses to start unless the datasource host is exactly `localhost`, `127.0.0.1` or `perf-mysql`. A missing or unparseable host (multi-host or `loadbalance` URLs, malformed URLs) is refused too, which `PerfDataGeneratorTest` covers.
 - **Why:** it bulk-inserts 100,000 vehicles and 200,000 bookings. Pointing it at the hosted demo database by mistake would wreck the demo, so the code rejects it instead of relying on care.
+
+### Railway for the public demo, after measuring the free tier
+- **Measured:** a dry run with Render free's limits (`docker run --cpus=0.1 --memory=512m`, demo profile, fresh MySQL 8.4) took **277.4 s** to become healthy on a first deploy and **283.0 s** on a restart with existing data. All four runs, including the lazy-init ones below, fell between 275 and 283 s. Seeding isn't the cost. The startup log shows the time spread across class loading, Hibernate and Tomcat setup on a tenth of a CPU. Memory was fine: peak 354–357 MiB of 512 MiB, with no out-of-memory kills.
+- **Tried:** `spring.main.lazy-initialization=true`. It gave 282.7 s and 274.8 s, so no gain. It would also have disabled the `@Scheduled` jobs (booking expiry and the nightly demo reset), because lazy beans that nothing requests are never created. It wasn't committed.
+- **Chosen:** Railway Hobby (about $5 per month) for the API and MySQL. The API never sleeps, so a recruiter opening the demo once gets an immediate response. Its heap is capped with `-Xmx384m`, which matches the measured peak.
+- **Kept:** Render + Aiven stays documented as the free alternative, with the measured 4.5–5 minute cold start. `render.yaml` stays in the repository.
+- **Rejected for now:** startup work such as Spring AOT, class data sharing or a native image. It might cut the cold start, but it adds build complexity for a hosting problem that $5 per month solves.

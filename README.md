@@ -203,7 +203,7 @@ Tablet (768 px):
 | Payments | Moyasar payment form 1.15.0 + REST API (sandbox) |
 | Testing | JUnit 6.0.3, Mockito 5.23, Testcontainers 2.0.5, JaCoCo 0.8.15, Playwright 1.63.0, k6 2.3.0 |
 | Runtime | Docker, docker compose, nginx 1.29, Eclipse Temurin 21 (Alpine JRE) |
-| CI/CD | GitHub Actions (backend, frontend and E2E jobs); Vercel and Render deploy from `main` |
+| CI/CD | GitHub Actions (backend, frontend and E2E jobs); Vercel and Railway deploy from `main` |
 
 ## Run it locally
 
@@ -250,7 +250,7 @@ Errors always look like `{"status": 409, "error": "Conflict", "message": "...", 
 
 ## Deployment
 
-Frontend on **Vercel**, API on **Render** (Docker, `render.yaml` blueprint), database on **Aiven** free MySQL, all on free tiers. Railway is documented as a paid alternative with no cold starts. The free API sleeps when idle, so **the first request after a sleep can take about 5 minutes**: under Render's free limits (0.1 CPU, 512 MB), simulated locally with `docker run --cpus=0.1 --memory=512m`, the API took 275–283 s to become healthy. Render's own wake-up adds to that. Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Frontend on **Vercel**; API and MySQL on **Railway** (Hobby plan, about $5 per month), where the API never sleeps, so the demo responds right away. The API is built from `backend/Dockerfile`, and Railway and Vercel redeploy on every push to `main`. A free setup (Render + Aiven, with the `render.yaml` blueprint) is documented as an alternative, with its measured cold start. Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## What I would do next
 
