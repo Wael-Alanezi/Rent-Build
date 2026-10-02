@@ -277,6 +277,40 @@
   font-size: 24px;
 }
 
+.role-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.role-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.role-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.role-option.selected {
+  border-color: var(--brand-strong);
+  background: var(--brand-soft);
+  box-shadow: 0 0 0 1px var(--brand-strong);
+}
+
+.role-option:focus-within {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
 .demo-accounts {
   margin-top: var(--space-5);
   padding-top: var(--space-4);

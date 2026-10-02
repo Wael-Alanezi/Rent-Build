@@ -5,7 +5,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 
+import com.rentbuild.entity.Role;
 import com.rentbuild.support.IntegrationTest;
 
 class ApplicationIT extends IntegrationTest {
@@ -26,7 +28,7 @@ class ApplicationIT extends IntegrationTest {
 
     @Test
     void unknownRouteReturnsJsonError() throws Exception {
-        mockMvc.perform(get("/api/does-not-exist"))
+        mockMvc.perform(get("/api/does-not-exist").header(HttpHeaders.AUTHORIZATION, bearer(createUser(Role.RENTER))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Resource not found"));
