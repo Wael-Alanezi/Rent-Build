@@ -203,3 +203,40 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Demo mode protects the shared demo accounts
 - **Chosen:** With `DEMO_MODE=true`, seeded accounts are `demo_protected` and can't be deactivated. The admin console shows them with a "demo" tag, and the error suggests registering a fresh account to try the feature.
 - **Why:** On a public demo, one visitor shouldn't be able to lock the next visitor out of the recruiter-facing accounts.
+
+## M7: Docker, end-to-end tests and deployment
+
+### Multi-stage images, non-root runtime
+- **Chosen:** The backend builds with `eclipse-temurin:21-jdk` and runs on `eclipse-temurin:21-jre-alpine` as an unprivileged `app` user, with `-XX:MaxRAMPercentage=75` so the JVM sizes its heap from the container's memory limit. The frontend builds with `node:22-alpine` and is served by `nginx:1.29-alpine`, which also reverse-proxies `/api`.
+- **Why:** The runtime images contain no compiler, Maven or Node, which makes them smaller (backend 415 MB, frontend 93 MB) and gives them less attack surface. The memory flag stops the JVM from being killed on 512 MB free hosts.
+- **Rejected:** Running the jar as root on a full JDK image, which is simpler but larger and less safe.
+
+### Compose with health-gated startup
+- **Chosen:** `mysql` → `backend` → `frontend`, where each `depends_on` waits for `service_healthy`. MySQL data lives on a named volume, every service has `restart: unless-stopped`, and `JWT_SECRET` must be set (`${JWT_SECRET:?…}`), so the stack won't start with a missing secret.
+- **Why:** `cp .env.example .env && docker compose up --build` works on the first try, with no race where the API connects before MySQL accepts connections.
+
+### nginx details worth knowing
+- `try_files $uri /index.html` makes deep links like `/vehicles/3` work after a refresh.
+- `/assets/*` files are hashed by Vite, so they get `immutable` one-year caching, while `index.html` is `no-cache`.
+- nginx's `add_header` inside a `location` **replaces** the server-level headers instead of adding to them. That's why the security headers are repeated in each static location, and why `/api` relies on Spring Security's own headers (otherwise every API response would carry them twice). I found this by checking the headers with `curl -I`.
+
+### One golden-path E2E test, not many
+- **Chosen:** A single Playwright test drives the real UI through the core story:
+  1. An owner lists a vehicle with a photo.
+  2. A renter filters, gets a quote, books and messages the owner.
+  3. The owner replies and approves.
+  4. The renter pays.
+  5. A second renter sees "already booked" and gets a 409 from the API.
+  6. The admin sees the audit trail.
+
+  It uses unique data each run, so it can be repeated on the same database.
+- **Why:** The unit and integration suites already cover the edge cases. The E2E test proves the pieces (nginx, the SPA, the API, MySQL) work together, and it runs in CI against the real `docker compose` stack.
+- **Rejected:** A large E2E suite. Browser tests are slow and the most likely to be flaky, so they should be few and high-value.
+
+### Free hosting by default, with honest trade-offs
+- **Chosen:** Vercel (static) + Render free (Docker) + Aiven free MySQL. Railway is documented as the paid alternative with no cold starts. Render reads `render.yaml`, so the service is defined in code.
+- **Why:** The demo costs nothing to keep online. The README tells visitors about the cold start up front instead of hiding it.
+
+### Nightly demo reset
+- **Chosen:** When `DEMO_MODE=true`, `DemoResetJob` runs at 03:00 Riyadh time. In one transaction, it deletes all rows in foreign-key order and reseeds the demo data with dates relative to "today".
+- **Why:** Visitors can approve, pay and deactivate things freely, and the next day the demo is back to a clean, realistic state with upcoming dates.

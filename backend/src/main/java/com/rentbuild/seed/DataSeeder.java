@@ -32,6 +32,7 @@ import com.rentbuild.entity.User;
 import com.rentbuild.entity.Vehicle;
 import com.rentbuild.entity.VehiclePhoto;
 import com.rentbuild.entity.VehicleType;
+import com.rentbuild.repository.AuditLogRepository;
 import com.rentbuild.repository.BookingRepository;
 import com.rentbuild.repository.ConversationRepository;
 import com.rentbuild.repository.MessageRepository;
@@ -56,6 +57,7 @@ public class DataSeeder {
     private final PaymentRepository paymentRepository;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final AuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
@@ -63,7 +65,7 @@ public class DataSeeder {
                       VehicleRepository vehicleRepository, VehiclePhotoRepository photoRepository,
                       BookingRepository bookingRepository, PaymentRepository paymentRepository,
                       ConversationRepository conversationRepository, MessageRepository messageRepository,
-                      PasswordEncoder passwordEncoder, Clock clock) {
+                      AuditLogRepository auditLogRepository, PasswordEncoder passwordEncoder, Clock clock) {
         this.enabled = enabled;
         this.userRepository = userRepository;
         this.vehicleRepository = vehicleRepository;
@@ -72,11 +74,13 @@ public class DataSeeder {
         this.paymentRepository = paymentRepository;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.auditLogRepository = auditLogRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Transactional
     public void onReady() {
         if (enabled && !userRepository.existsByEmail(ADMIN_EMAIL)) {
             seed();
@@ -85,6 +89,18 @@ public class DataSeeder {
     }
 
     @Transactional
+    public void reset() {
+        messageRepository.deleteAllInBatch();
+        conversationRepository.deleteAllInBatch();
+        paymentRepository.deleteAllInBatch();
+        bookingRepository.deleteAllInBatch();
+        auditLogRepository.deleteAllInBatch();
+        photoRepository.deleteAllInBatch();
+        vehicleRepository.deleteAllInBatch();
+        userRepository.deleteAllInBatch();
+        seed();
+    }
+
     public void seed() {
         String hash = passwordEncoder.encode(DEMO_PASSWORD);
         User admin = user("Platform Admin", ADMIN_EMAIL, "+966500000001", hash, Role.ADMIN);
