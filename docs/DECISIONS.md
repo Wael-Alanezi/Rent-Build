@@ -240,3 +240,37 @@ A short record of the main technical choices in Rent & Build: what was chosen, w
 ### Nightly demo reset
 - **Chosen:** When `DEMO_MODE=true`, `DemoResetJob` runs at 03:00 Riyadh time. In one transaction, it deletes all rows in foreign-key order and reseeds the demo data with dates relative to "today".
 - **Why:** Visitors can approve, pay and deactivate things freely, and the next day the demo is back to a clean, realistic state with upcoming dates.
+
+## M8: Performance evidence
+
+All numbers below come from [PERFORMANCE.md](PERFORMANCE.md): 100,000 vehicles and 200,000 bookings, k6 at 20 and 40 virtual users, with k6, the API and MySQL all on the **same 4-core VM**.
+
+### Search indexes chosen from EXPLAIN, not from the original plan
+- **Chosen:** V6 adds `(type, city, price_per_day)`, `(city, price_per_day)`, `(price_per_day)` and `(created_at)`. EXPLAIN on a type + city search went from a full scan of about 99k rows plus a filesort to a range scan of 726 rows.
+- **Why not the planned `(active, …)` indexes:** a leading `active` column matches about 98% of rows, so it doesn't narrow the search, and MySQL didn't choose those indexes in EXPLAIN.
+- **How:** the indexes were added in a separate migration after measuring without them, so the "before" numbers are real. V1–V5 were not edited after their first commit.
+
+### Capped result count (API change)
+- **Chosen:** vehicle search counts matches with `SELECT id … LIMIT 1001` instead of an exact `COUNT(*)`. Above 1,000, the response has `totalElements: 1000` and `approximate: true`, and the UI shows "1,000+".
+- **API change:** every page response now has two extra fields:
+  - `approximate`: only vehicle search can set it to true.
+  - `hasNext`: search fetches `size + 1` rows to know whether another page exists, so it never guesses from the count.
+
+  Pagination has no "last page" button when the total is approximate. Both fields are documented in Swagger.
+- **Why:** `EXPLAIN ANALYZE` showed the page query for "newest first" took 0.2 ms, while the exact count took 189 ms. Under load, those counts queued on the CPU. With indexes alone, `newest` still had a p95 of 2,888 ms at 20 VUs. Indexes plus the cap brought the whole search mix from 2,743 ms (no indexes) to 259 ms at 20 VUs.
+- **Rejected:** caching exact counts (stale, and one entry per filter combination), and keeping exact counts with indexes alone (too slow, as measured above).
+
+### Recovery measured from real crashes only
+- **Chosen:** recovery time is measured after `kill -9` on the Java process inside the backend container (and on `mysqld` inside the MySQL container). The signal is sent from the host to the process's host PID, and the timer stops when `/api/actuator/health` through nginx returns `UP`.
+- **Why:**
+  - `docker kill` is a *manual* stop, and Docker's restart policies (`unless-stopped`) don't apply after it, so the container never comes back. My first attempt "never recovered" for exactly this reason.
+  - `docker exec … kill -9 1` doesn't work either, because the kernel ignores signals sent to PID 1 from inside its own PID namespace.
+  - A real crash is the process dying on its own, and that is what the restart policy is for.
+
+### Load generator on the same machine
+- **Chosen:** k6 ran on the same 4-core VM as the API and MySQL, and every published number says so.
+- **Why:** this was the only machine available. Sharing the CPU makes the results conservative, and every before/after comparison used the same dataset, VUs and machine, with only the named change between them.
+
+### The perf profile only runs against a local database
+- **Chosen:** `PerfDataGenerator` exists only under the `perf` profile and refuses to start unless the datasource host is exactly `localhost`, `127.0.0.1` or `perf-mysql`. A missing or unparseable host (multi-host or `loadbalance` URLs, malformed URLs) is refused too, which `PerfDataGeneratorTest` covers.
+- **Why:** it bulk-inserts 100,000 vehicles and 200,000 bookings. Pointing it at the hosted demo database by mistake would wreck the demo, so the code rejects it instead of relying on care.
