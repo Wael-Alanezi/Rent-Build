@@ -8,7 +8,7 @@ Rent & Build deploys as three parts:
 | Spring Boot API (Docker) | Railway Hobby | Render free web service |
 | MySQL 8 | Railway MySQL | Aiven free MySQL |
 
-**Option A (Railway)** is the default for the public demo. The Hobby plan costs about $5 per month, and the API never sleeps, so the first visitor gets a fast response.
+**Option A (Railway)** is the default for the public demo. The Hobby plan is $5/month plus usage (expect roughly $8–12/month for this setup), and the API never sleeps, so the first visitor gets a fast response.
 
 **Option B (Render + Aiven)** costs nothing, but Render's free service sleeps when idle. Measured locally with the free instance's limits, the API took about 4.5–5 minutes to start again (see [Option B](#option-b-vercel--render--aiven-free-alternative)). That is too slow for a demo someone opens once, so Option B is documented for development and for anyone who wants a free setup.
 
@@ -67,9 +67,9 @@ PAYMENT_PROVIDER=mock
 JAVA_TOOL_OPTIONS=-Xmx384m -XX:+UseSerialGC -Xss512k -XX:+ExitOnOutOfMemoryError
 ```
 - If you renamed the MySQL service, use its name in the references instead of `MySQL`.
-- `FRONTEND_URL` is a placeholder until step 6.
+- `FRONTEND_URL` is a placeholder until step 7.
 - Don't set `PORT`. Railway sets it, and the API reads it.
-- `JAVA_TOOL_OPTIONS` caps the heap at 384 MB. Railway bills by usage, and without a cap the JVM sizes its heap from all the memory it can see. The cap matches a measured run: under a 512 MB limit, the API peaked at 357 MiB with demo data and 310 warmup requests.
+- `JAVA_TOOL_OPTIONS` caps the heap at 384 MB. Railway bills by usage: the plan includes $5 of usage, and RAM beyond that costs $10 per GB per month. Without a cap, the JVM sizes its heap from all the memory it can see, so the cap directly limits cost. The cap matches a measured run: under a 512 MB limit, the API peaked at 357 MiB with demo data and 310 warmup requests.
 
 ### 4. Networking, health check and sleeping
 1. **Settings → Networking → Generate Domain** gives the API a public URL such as `https://rent-build-api.up.railway.app`.
@@ -80,19 +80,25 @@ JAVA_TOOL_OPTIONS=-Xmx384m -XX:+UseSerialGC -Xss512k -XX:+ExitOnOutOfMemoryError
 1. Deploy. When the logs show `Started RentBuildApplication` and `Demo data seeded`, open `https://<railway-domain>/api/actuator/health`. It should return `{"status":"UP"}`.
 2. Swagger UI is at `https://<railway-domain>/api/swagger-ui.html`.
 
-### 6. Frontend on Vercel, then connect them
+### 6. Set a usage limit
+Railway Hobby includes $5 of usage per month and bills the rest by resource use, so set a limit before sharing the demo:
+1. In the Railway workspace settings, open **Usage** and set a custom usage limit, for example an email alert at $10 and a hard limit at $15.
+2. When the hard limit is reached, Railway stops the project's services. The demo stays offline until you raise the limit or the next billing cycle starts, so set the hard limit above the expected $8–12.
+3. Check the usage page after the first week, and adjust the limit to the real numbers.
+
+### 7. Frontend on Vercel, then connect them
 1. In Vercel, choose **Add New → Project**, import this repository, and set the **Root Directory** to `frontend`. Vercel detects Vite. `frontend/vercel.json` adds the SPA rewrite and long-lived caching for hashed assets.
 2. Add the environment variable `VITE_API_URL=https://<railway-domain>/api`, and deploy. Note the URL (e.g. `https://rent-build.vercel.app`).
 3. Back in Railway, set `FRONTEND_URL` to the Vercel URL (no trailing slash). Railway redeploys the API. The API only accepts browser requests from this origin.
 4. Open the Vercel URL and log in with a demo account (see the README).
 
-### 7. Payments (optional)
+### 8. Payments (optional)
 To use Moyasar sandbox payments instead of test mode, follow [Moyasar sandbox payments](#moyasar-sandbox-payments-optional) and set the variables on the Railway API service. The webhook URL is:
 ```
 https://<railway-domain>/api/payments/webhook/moyasar
 ```
 
-### 8. Auto-deploy and branch protection
+### 9. Auto-deploy and branch protection
 - Railway and Vercel both redeploy on every push to `main` once the repository is connected.
 - In GitHub, go to **Settings → Branches → Add rule for `main`**. Turn on **Require status checks to pass** and select the `backend`, `frontend` and `e2e` CI jobs. A red build then can't reach `main`, so it can't reach the demo either.
 

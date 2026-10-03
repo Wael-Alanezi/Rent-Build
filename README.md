@@ -250,7 +250,7 @@ Errors always look like `{"status": 409, "error": "Conflict", "message": "...", 
 
 ## Deployment
 
-Frontend on **Vercel**; API and MySQL on **Railway** (Hobby plan, about $5 per month), where the API never sleeps, so the demo responds right away. The API is built from `backend/Dockerfile`, and Railway and Vercel redeploy on every push to `main`. A free setup (Render + Aiven, with the `render.yaml` blueprint) is documented as an alternative, with its measured cold start. Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Frontend on **Vercel**; API and MySQL on **Railway** (Hobby plan, $5/month plus usage; expect roughly $8–12/month for this setup), where the API never sleeps, so the demo responds right away. The API is built from `backend/Dockerfile`, and Railway and Vercel redeploy on every push to `main`. A free setup (Render + Aiven, with the `render.yaml` blueprint) is documented as an alternative, with its measured cold start. Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## What I would do next
 
